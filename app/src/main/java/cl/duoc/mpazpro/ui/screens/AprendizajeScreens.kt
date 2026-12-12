@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.*
 import cl.duoc.mpazpro.data.PokemonRepository
 import cl.duoc.mpazpro.domain.*
 import cl.duoc.mpazpro.nativo.rememberReproductorAudio
+import cl.duoc.mpazpro.ui.ajustes.AjustesEstado
 import cl.duoc.mpazpro.ui.ajustes.MascotaChibiAvatar
 import cl.duoc.mpazpro.ui.ajustes.MascotaChibiCuerpoCompleto
 import cl.duoc.mpazpro.ui.ajustes.MascotaTipo
@@ -47,13 +49,14 @@ fun InicioScreen(
     navP: () -> Unit,
     navA: () -> Unit = {},
     mascotaEmoji: String = "🐶",
-    mascotaNombre: String = "Copito"
+    mascotaNombre: String = "Copito",
+    ajustesEstado: AjustesEstado? = null
 ) {
     val context = LocalContext.current
-    val ajustesSnapshot = remember(mascotaEmoji, mascotaNombre) {
+    val estadoActual = ajustesEstado ?: remember(mascotaEmoji, mascotaNombre) {
         leerEstadoAjustesSnapshot(context)
     }
-    val tipoMascota = MascotaTipo.porEmoji(mascotaEmoji) ?: ajustesSnapshot.mascota
+    val tipoMascota = MascotaTipo.porEmoji(mascotaEmoji) ?: estadoActual.mascota
     val nombreVisible = mascotaNombre.capitalizarNombre()
 
     val frasesMascota = remember {
@@ -177,11 +180,11 @@ fun InicioScreen(
                     )
                     MascotaChibiCuerpoCompleto(
                         tipo = tipoMascota,
-                        estilo = ajustesSnapshot.estiloTraje,
-                        gorro = ajustesSnapshot.gorroPuesto,
-                        polera = ajustesSnapshot.poleraPuesta,
-                        zapatos = ajustesSnapshot.zapatosPuestos,
-                        fiesta = ajustesSnapshot.fiestaSeleccionada,
+                        estilo = estadoActual.estiloTraje,
+                        gorro = estadoActual.gorroPuesto,
+                        polera = estadoActual.poleraPuesta,
+                        zapatos = estadoActual.zapatosPuestos,
+                        fiesta = estadoActual.fiestaSeleccionada,
                         tamano = 78.dp
                     )
                     Text(
@@ -204,7 +207,8 @@ fun InicioScreen(
                     .weight(1f)
             ) {
                 items(Materia.entries) { m ->
-                    val c = m.colores()
+                    val c = m.colores(estadoActual.colorPersonalizadoDe(m))
+                    val colorContenido = if (c.principal.luminance() > 0.62f) Color(0xFF1B1E28) else Color.White
                     val lecciones = Contenido.lecciones(m)
                     val pct = Contenido.calcularProgreso(lecciones)
 
@@ -221,17 +225,17 @@ fun InicioScreen(
                                 Modifier
                                     .size(44.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.25f)),
+                                    .background(colorContenido.copy(alpha = 0.25f)),
                                 Alignment.Center
                             ) {
-                                Icon(m.icono(), null, tint = Color.White, modifier = Modifier.size(24.dp))
+                                Icon(m.icono(), null, tint = colorContenido, modifier = Modifier.size(24.dp))
                             }
                             Spacer(Modifier.weight(1f))
-                            Text(m.titulo, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 22.sp)
+                            Text(m.titulo, color = colorContenido, fontSize = 18.sp, fontWeight = FontWeight.Bold, lineHeight = 22.sp)
                             Spacer(Modifier.height(8.dp))
-                            BarraProgreso(pct / 100f, Color.White)
+                            BarraProgreso(pct / 100f, colorContenido)
                             Spacer(Modifier.height(6.dp))
-                            Text("$pct% completado", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("$pct% completado", color = colorContenido, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -245,19 +249,21 @@ fun InicioScreen(
 fun MateriaScreen(
     materia: Materia,
     navAtras: () -> Unit,
-    navLeccion: (String) -> Unit
+    navLeccion: (String) -> Unit,
+    colorPersonalizado: Color? = null
 ) {
-    val colores = materia.colores()
+    val colores = materia.colores(colorPersonalizado)
+    val textoBarra = if (colores.principal.luminance() > 0.62f) Color(0xFF1B1E28) else Color.White
     val lecciones = Contenido.lecciones(materia)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(materia.titulo, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 22.sp) },
+                title = { Text(materia.titulo, color = textoBarra, fontWeight = FontWeight.Bold, fontSize = 22.sp) },
                 navigationIcon = {
                     IconButton(onClick = navAtras) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás", tint = Color.White, modifier = Modifier.size(28.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás", tint = textoBarra, modifier = Modifier.size(28.dp))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = colores.principal)
@@ -342,9 +348,11 @@ fun LeccionScreen(
     navAtras: () -> Unit,
     idUsuarioActual: Int = 1,
     mascotaEmoji: String = "🐶",
-    mascotaNombre: String = "Copito"
+    mascotaNombre: String = "Copito",
+    colorPersonalizado: Color? = null
 ) {
-    val colores = materia.colores()
+    val colores = materia.colores(colorPersonalizado)
+    val textoBarra = if (colores.principal.luminance() > 0.62f) Color(0xFF1B1E28) else Color.White
     val lecciones = Contenido.lecciones(materia)
     val leccion = lecciones.find { it.numero.toString() == idLeccion }
 
@@ -380,7 +388,7 @@ fun LeccionScreen(
                 title = {
                     Text(
                         "${materia.titulo} · Lección ${leccion?.numero ?: ""}",
-                        color = Color.White,
+                        color = textoBarra,
                         fontWeight = FontWeight.Bold,
                         fontSize = 19.sp
                     )
@@ -390,7 +398,7 @@ fun LeccionScreen(
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Atrás",
-                            tint = Color.White,
+                            tint = textoBarra,
                             modifier = Modifier.size(28.dp)
                         )
                     }
@@ -565,7 +573,7 @@ fun LeccionScreen(
                                         .background(colores.principal),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text("A", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text("A", color = textoBarra, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 }
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
@@ -605,7 +613,7 @@ fun LeccionScreen(
                                         .background(colores.principal),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Text("B", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text("B", color = textoBarra, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 }
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(

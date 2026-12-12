@@ -3,42 +3,43 @@ package cl.duoc.mpazpro.ui.navigation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Button
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.navigation.NavController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-import cl.duoc.mpazpro.data.UsuarioRepositorio
-import cl.duoc.mpazpro.domain.RolUsuario
-import cl.duoc.mpazpro.ui.screens.*
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import cl.duoc.mpazpro.data.UsuarioRepositorio
+import cl.duoc.mpazpro.domain.RolUsuario
 import cl.duoc.mpazpro.ui.ajustes.AjustesPrincipalScreen
 import cl.duoc.mpazpro.ui.ajustes.AjustesRepositorio
 import cl.duoc.mpazpro.ui.ajustes.FiestasChileScreen
 import cl.duoc.mpazpro.ui.ajustes.MiMascotaScreen
 import cl.duoc.mpazpro.ui.ajustes.ModoInclusivoScreen
+import cl.duoc.mpazpro.ui.ajustes.PersonalizacionColorScreen
 import cl.duoc.mpazpro.ui.ajustes.PiezasTrajeScreen
+import cl.duoc.mpazpro.ui.screens.*
 
 object Rutas {
     const val BIENVENIDA = "bienvenida"
@@ -53,6 +54,7 @@ object Rutas {
     const val MATERIA_DETALLE = "materia_detalle"
     const val LECCION_DETALLE = "leccion_detalle"
     const val AJUSTES = "ajustes"
+    const val AJUSTES_COLOR = "ajustes_color"
     const val AJUSTES_INCLUSIVO = "ajustes_inclusivo"
     const val AJUSTES_MASCOTA = "ajustes_mascota"
     const val AJUSTES_FIESTAS = "ajustes_fiestas"
@@ -87,7 +89,7 @@ fun AppNavHost(
     val esEstudiante = usuarioActual?.rol == RolUsuario.ESTUDIANTE
     val ajustesEstado by ajustesRepositorio.estado.collectAsState()
     val mascotaEmojiActual = ajustesEstado.mascota.emoji
-    val mascotaNombreActual = ajustesEstado.nombreMascota.ifBlank { "Bruno" }
+    val mascotaNombreActual = ajustesEstado.nombreMascotaFormateado
 
     NavHost(navController = navController, startDestination = destinoInicial) {
         composable(Rutas.BIENVENIDA) {
@@ -147,7 +149,8 @@ fun AppNavHost(
                 navP = { navController.navigate(Rutas.PERFIL) { launchSingleTop = true } },
                 navA = { navController.navigate(Rutas.AJUSTES) { launchSingleTop = true } },
                 mascotaEmoji = mascotaEmojiActual,
-                mascotaNombre = mascotaNombreActual
+                mascotaNombre = mascotaNombreActual,
+                ajustesEstado = ajustesEstado
             )
         }
 
@@ -158,7 +161,8 @@ fun AppNavHost(
             MateriaScreen(
                 materia = materia,
                 navAtras = { navController.popBackStack() },
-                navLeccion = { idLeccion -> navController.navigate("${Rutas.LECCION_DETALLE}/${materia.name}/$idLeccion") }
+                navLeccion = { idLeccion -> navController.navigate("${Rutas.LECCION_DETALLE}/${materia.name}/$idLeccion") },
+                colorPersonalizado = ajustesEstado.colorPersonalizadoDe(materia)
             )
         }
 
@@ -172,7 +176,8 @@ fun AppNavHost(
                 navAtras = { navController.popBackStack() },
                 idUsuarioActual = usuarioActual?.id?.toIntOrNull() ?: 1,
                 mascotaEmoji = mascotaEmojiActual,
-                mascotaNombre = mascotaNombreActual
+                mascotaNombre = mascotaNombreActual,
+                colorPersonalizado = ajustesEstado.colorPersonalizadoDe(materia)
             )
         }
 
@@ -256,10 +261,18 @@ fun AppNavHost(
                     AjustesPrincipalScreen(
                         ajustesRepositorio = ajustesRepositorio,
                         onIrAMascota = { navController.navigate(Rutas.AJUSTES_MASCOTA) },
+                        onIrAColores = { navController.navigate(Rutas.AJUSTES_COLOR) },
                         onIrAModoInclusivo = { navController.navigate(Rutas.AJUSTES_INCLUSIVO) }
                     )
                 }
             }
+        }
+
+        composable(Rutas.AJUSTES_COLOR) {
+            PersonalizacionColorScreen(
+                ajustesRepositorio = ajustesRepositorio,
+                onVolver = { navController.popBackStack() }
+            )
         }
 
         composable(Rutas.AJUSTES_INCLUSIVO) {

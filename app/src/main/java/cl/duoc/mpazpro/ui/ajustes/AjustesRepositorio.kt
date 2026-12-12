@@ -6,6 +6,9 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import cl.duoc.mpazpro.domain.Materia
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -205,13 +208,18 @@ data class AjustesEstado(
     val tema: TemaPantalla = TemaPantalla.NORMAL,
     val filtroColor: FiltroColor = FiltroColor.SIN_FILTRO,
     val subtitulosYSenas: Boolean = true,
-    val avisosVibracionYLuz: Boolean = true
+    val avisosVibracionYLuz: Boolean = true,
+    val colorFondoPersonalizado: Int? = null,
+    val colorLenguaje: Int? = null,
+    val colorMatematicas: Int? = null,
+    val colorHistoria: Int? = null,
+    val colorCiencias: Int? = null
 ) {
     val nombreMascotaFormateado: String
         get() = nombreMascota.capitalizarNombre()
 
     val descripcionMascota: String
-        get() = "$nombreMascotaFormateado ${mascota.articulo}"
+        get() = "$nombreMascotaFormateado${mascota.articulo}"
 
     val etiquetaTamanoLetra: String
         get() = when {
@@ -222,6 +230,23 @@ data class AjustesEstado(
 
     val resumenModoInclusivo: String
         get() = "$etiquetaTamanoLetra · Tema ${tema.titulo.lowercase()}"
+
+    val tieneColoresPersonalizados: Boolean
+        get() = colorFondoPersonalizado != null ||
+                colorLenguaje != null ||
+                colorMatematicas != null ||
+                colorHistoria != null ||
+                colorCiencias != null
+
+    fun colorPersonalizadoDe(materia: Materia): Color? {
+        val argb = when (materia) {
+            Materia.LENGUAJE -> colorLenguaje
+            Materia.MATEMATICAS -> colorMatematicas
+            Materia.HISTORIA -> colorHistoria
+            Materia.CIENCIAS -> colorCiencias
+        }
+        return argb?.let { Color(it) }
+    }
 }
 
 fun leerEstadoAjustesSnapshot(context: Context): AjustesEstado {
@@ -233,6 +258,11 @@ private fun cargarEstiloSeguro(valor: String?): EstiloTraje = when (valor) {
     "HUASO", EstiloTraje.MASCULINO.name -> EstiloTraje.MASCULINO
     "CHINA_HUASA", EstiloTraje.FEMENINO.name -> EstiloTraje.FEMENINO
     else -> EstiloTraje.MASCULINO
+}
+
+private fun leerColorOpcional(prefs: SharedPreferences, key: String): Int? {
+    val valor = prefs.getInt(key, 0)
+    return if (valor == 0) null else valor
 }
 
 private fun cargarAjustesDesdePrefs(prefs: SharedPreferences): AjustesEstado {
@@ -260,7 +290,12 @@ private fun cargarAjustesDesdePrefs(prefs: SharedPreferences): AjustesEstado {
             FiltroColor.valueOf(prefs.getString("filtro_color", FiltroColor.SIN_FILTRO.name)!!)
         }.getOrDefault(FiltroColor.SIN_FILTRO),
         subtitulosYSenas = prefs.getBoolean("subtitulos_senas", true),
-        avisosVibracionYLuz = prefs.getBoolean("vibracion_luz", true)
+        avisosVibracionYLuz = prefs.getBoolean("vibracion_luz", true),
+        colorFondoPersonalizado = leerColorOpcional(prefs, "color_fondo_custom"),
+        colorLenguaje = leerColorOpcional(prefs, "color_materia_lenguaje"),
+        colorMatematicas = leerColorOpcional(prefs, "color_materia_matematicas"),
+        colorHistoria = leerColorOpcional(prefs, "color_materia_historia"),
+        colorCiencias = leerColorOpcional(prefs, "color_materia_ciencias")
     )
 }
 
@@ -292,6 +327,11 @@ class AjustesRepositorio(context: Context) {
             .putString(KEY_FILTRO_COLOR, nuevo.filtroColor.name)
             .putBoolean(KEY_SUBTITULOS, nuevo.subtitulosYSenas)
             .putBoolean(KEY_VIBRACION_LUZ, nuevo.avisosVibracionYLuz)
+            .putInt(KEY_COLOR_FONDO, nuevo.colorFondoPersonalizado ?: 0)
+            .putInt(KEY_COLOR_LENGUAJE, nuevo.colorLenguaje ?: 0)
+            .putInt(KEY_COLOR_MATEMATICAS, nuevo.colorMatematicas ?: 0)
+            .putInt(KEY_COLOR_HISTORIA, nuevo.colorHistoria ?: 0)
+            .putInt(KEY_COLOR_CIENCIAS, nuevo.colorCiencias ?: 0)
             .apply()
     }
 
@@ -308,15 +348,47 @@ class AjustesRepositorio(context: Context) {
     fun setComandosVoz(activo: Boolean) = actualizar { it.copy(comandosVoz = activo) }
     fun setRecordatorioEstudio(activo: Boolean) = actualizar { it.copy(recordatorioEstudio = activo) }
     fun setEscalaTexto(escala: Float) = actualizar { it.copy(escalaTexto = escala.coerceIn(0.85f, 1.35f)) }
-    fun elegirTema(tema: TemaPantalla) = actualizar { it.copy(tema = tema) }
+    fun elegirTema(tema: TemaPantalla) = actualizar {
+        it.copy(tema = tema, colorFondoPersonalizado = null)
+    }
     fun elegirFiltroColor(filtro: FiltroColor) = actualizar { it.copy(filtroColor = filtro) }
     fun setSubtitulosYSenas(activo: Boolean) = actualizar { it.copy(subtitulosYSenas = activo) }
     fun setAvisosVibracionYLuz(activo: Boolean) = actualizar { it.copy(avisosVibracionYLuz = activo) }
     fun aplicarAtajoLetrasChicas() = actualizar { it.copy(escalaTexto = 1.30f) }
-    fun aplicarAtajoMolestaLuz() = actualizar { it.copy(tema = TemaPantalla.OSCURO) }
+    fun aplicarAtajoMolestaLuz() = actualizar {
+        it.copy(tema = TemaPantalla.OSCURO, colorFondoPersonalizado = null)
+    }
     fun aplicarAtajoConfundoColores() = actualizar { it.copy(filtroColor = FiltroColor.ROJO_VERDE) }
     fun aplicarAtajoPrefieroEscuchar() = actualizar {
         it.copy(lecturaVozAlta = true, comandosVoz = true, subtitulosYSenas = true)
+    }
+
+    fun guardarColorFondo(color: Color?) = actualizar {
+        it.copy(
+            colorFondoPersonalizado = color?.toArgb(),
+            tema = if (color != null) TemaPantalla.NORMAL else it.tema,
+            filtroColor = if (color != null) FiltroColor.SIN_FILTRO else it.filtroColor
+        )
+    }
+
+    fun guardarColorMateria(materia: Materia, color: Color?) = actualizar {
+        val argb = color?.toArgb()
+        when (materia) {
+            Materia.LENGUAJE -> it.copy(colorLenguaje = argb)
+            Materia.MATEMATICAS -> it.copy(colorMatematicas = argb)
+            Materia.HISTORIA -> it.copy(colorHistoria = argb)
+            Materia.CIENCIAS -> it.copy(colorCiencias = argb)
+        }
+    }
+
+    fun restablecerColores() = actualizar {
+        it.copy(
+            colorFondoPersonalizado = null,
+            colorLenguaje = null,
+            colorMatematicas = null,
+            colorHistoria = null,
+            colorCiencias = null
+        )
     }
 
     private companion object {
@@ -336,6 +408,11 @@ class AjustesRepositorio(context: Context) {
         const val KEY_FILTRO_COLOR = "filtro_color"
         const val KEY_SUBTITULOS = "subtitulos_senas"
         const val KEY_VIBRACION_LUZ = "vibracion_luz"
+        const val KEY_COLOR_FONDO = "color_fondo_custom"
+        const val KEY_COLOR_LENGUAJE = "color_materia_lenguaje"
+        const val KEY_COLOR_MATEMATICAS = "color_materia_matematicas"
+        const val KEY_COLOR_HISTORIA = "color_materia_historia"
+        const val KEY_COLOR_CIENCIAS = "color_materia_ciencias"
     }
 }
 
@@ -400,6 +477,24 @@ fun generarColorSchemeInclusivo(estado: AjustesEstado): ColorScheme {
         }
         FiltroColor.SIN_FILTRO -> Unit
     }
+
+    if (estado.tema == TemaPantalla.NORMAL && estado.colorFondoPersonalizado != null) {
+        val fondoCustom = Color(estado.colorFondoPersonalizado)
+        val textoSobreFondo = if (fondoCustom.luminance() > 0.45f) Color(0xFF1B1E28) else Color.White
+        return lightColorScheme(
+            primary = Color(0xFF2554D7),
+            onPrimary = Color.White,
+            secondary = Color(0xFFFCC737),
+            onSecondary = Color(0xFF1E1E1E),
+            background = fondoCustom,
+            onBackground = textoSobreFondo,
+            surface = Color.White,
+            onSurface = Color(0xFF1B1E28),
+            surfaceVariant = Color(0xFFFFF1CF),
+            onSurfaceVariant = Color(0xFF3E3A2F)
+        )
+    }
+
     return when (estado.tema) {
         TemaPantalla.NORMAL -> lightColorScheme(
             primary = Color(0xFF2554D7),

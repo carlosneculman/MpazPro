@@ -8,6 +8,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -16,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -27,6 +31,7 @@ import androidx.compose.ui.unit.sp
 fun AjustesPrincipalScreen(
     ajustesRepositorio: AjustesRepositorio,
     onIrAMascota: () -> Unit,
+    onIrAColores: () -> Unit = {},
     onIrAModoInclusivo: () -> Unit
 ) {
     val estado by ajustesRepositorio.estado.collectAsState()
@@ -52,7 +57,9 @@ fun AjustesPrincipalScreen(
             fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.onBackground
         )
-        TarjetaResumenAjuste(
+
+        // Módulo 1: Mi mascota
+        TarjetaModuloAjuste(
             icono = {
                 Box(
                     modifier = Modifier
@@ -72,40 +79,69 @@ fun AjustesPrincipalScreen(
                     )
                 }
             },
-            etiqueta = "Mi mascota",
-            titulo = estado.descripcionMascota,
-            subtitulo = "Traje: ${estado.fiestaSeleccionada.titulo}",
-            onCambiar = {
+            titulo = "Mi mascota",
+            subtitulo = "${estado.descripcionMascota} · ${estado.fiestaSeleccionada.titulo}",
+            onClick = {
                 vibrarSiActivo()
                 onIrAMascota()
             }
         )
 
-        TarjetaResumenAjuste(
+        // Módulo 2: Personalización de color
+        TarjetaModuloAjuste(
             icono = {
                 Box(
                     modifier = Modifier
                         .size(60.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.secondary),
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Aa",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSecondary
+                    Icon(
+                        imageVector = Icons.Default.Palette,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(30.dp)
                     )
                 }
             },
-            etiqueta = "Modo inclusivo",
-            titulo = estado.resumenModoInclusivo,
-            subtitulo = if (estado.filtroColor != FiltroColor.SIN_FILTRO) {
-                "Filtro: ${estado.filtroColor.titulo}"
+            titulo = "Personalización de color",
+            subtitulo = if (estado.tieneColoresPersonalizados) {
+                "Colores personalizados activos"
             } else {
-                null
+                "Elige colores de fondo y materias"
             },
-            onCambiar = {
+            onClick = {
+                vibrarSiActivo()
+                onIrAColores()
+            }
+        )
+
+        // Módulo 3: Modo inclusivo
+        TarjetaModuloAjuste(
+            icono = {
+                Box(
+                    modifier = Modifier
+                        .size(60.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.25f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Accessibility,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(30.dp)
+                    )
+                }
+            },
+            titulo = "Modo inclusivo",
+            subtitulo = if (estado.filtroColor != FiltroColor.SIN_FILTRO) {
+                "${estado.resumenModoInclusivo} · ${estado.filtroColor.titulo}"
+            } else {
+                estado.resumenModoInclusivo
+            },
+            onClick = {
                 vibrarSiActivo()
                 onIrAModoInclusivo()
             }
@@ -123,6 +159,7 @@ fun AjustesPrincipalScreen(
         TarjetaCheckboxAjuste(
             titulo = "Lectura en voz alta",
             subtitulo = "Tu mascota lee todo por ti",
+            icono = Icons.Default.VolumeUp,
             checked = estado.lecturaVozAlta,
             onCheckedChange = {
                 vibrarSiActivo()
@@ -133,6 +170,7 @@ fun AjustesPrincipalScreen(
         TarjetaCheckboxAjuste(
             titulo = "Comandos de voz",
             subtitulo = "Di «siguiente» o «repetir»",
+            icono = Icons.Default.Hearing,
             checked = estado.comandosVoz,
             onCheckedChange = {
                 vibrarSiActivo()
@@ -143,6 +181,7 @@ fun AjustesPrincipalScreen(
         TarjetaCheckboxAjuste(
             titulo = "Recordatorio de estudio",
             subtitulo = "Todos los días a las 4:30 p. m.",
+            icono = Icons.Default.Alarm,
             checked = estado.recordatorioEstudio,
             onCheckedChange = {
                 vibrarSiActivo()
@@ -176,7 +215,6 @@ fun ModoInclusivoScreen(
             .padding(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -190,13 +228,24 @@ fun ModoInclusivoScreen(
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 1.dp
             ) {
-                Text(
-                    text = "Volver",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Volver",
+                        modifier = Modifier.size(18.dp),
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Volver",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
             }
             Text(
                 text = "Modo inclusivo",
@@ -207,7 +256,7 @@ fun ModoInclusivoScreen(
         }
 
         Text(
-            text = "Toca lo que se parece a ti",
+            text = "Atajos: toca lo que se parece a ti",
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground
@@ -220,6 +269,7 @@ fun ModoInclusivoScreen(
             TarjetaAtajoInclusivo(
                 titulo = "Veo las letras chicas",
                 subtitulo = "Letra grande y más espacio",
+                icono = Icons.Default.FormatSize,
                 activo = estado.escalaTexto >= 1.25f,
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -230,6 +280,7 @@ fun ModoInclusivoScreen(
             TarjetaAtajoInclusivo(
                 titulo = "Me molesta la luz",
                 subtitulo = "Fondo oscuro y suave",
+                icono = Icons.Default.DarkMode,
                 activo = estado.tema == TemaPantalla.OSCURO,
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -246,6 +297,7 @@ fun ModoInclusivoScreen(
             TarjetaAtajoInclusivo(
                 titulo = "Confundo colores",
                 subtitulo = "Íconos y colores seguros",
+                icono = Icons.Default.ColorLens,
                 activo = estado.filtroColor != FiltroColor.SIN_FILTRO,
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -256,6 +308,7 @@ fun ModoInclusivoScreen(
             TarjetaAtajoInclusivo(
                 titulo = "Prefiero escuchar",
                 subtitulo = "Voz y descripciones",
+                icono = Icons.Default.VolumeUp,
                 activo = estado.lecturaVozAlta && estado.comandosVoz,
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -274,7 +327,7 @@ fun ModoInclusivoScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
                     text = "Tamaño de letra",
@@ -303,17 +356,43 @@ fun ModoInclusivoScreen(
                         text = "A",
                         fontSize = 24.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
-                Text(
-                    text = "Hola, soy ${estado.nombreMascotaFormateado}.",
-                    fontSize = (18 * estado.escalaTexto).sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        MascotaChibiAvatar(
+                            tipo = estado.mascota,
+                            saludando = true,
+                            tamano = 48.dp
+                        )
+                        Column {
+                            Text(
+                                text = "¡Hola, soy ${estado.nombreMascotaFormateado}!",
+                                fontSize = (16 * estado.escalaTexto).sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Así se leerán los textos en la app.",
+                                fontSize = (13 * estado.escalaTexto).sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
+                            )
+                        }
+                    }
+                }
             }
         }
+
         Text(
             text = "Colores de la pantalla",
             fontSize = 15.sp,
@@ -327,9 +406,9 @@ fun ModoInclusivoScreen(
         ) {
             TarjetaTemaPreview(
                 tema = TemaPantalla.NORMAL,
-                fondo = Color.White,
+                fondo = Color(0xFFFFF8E8),
                 texto = Color(0xFF1B1E28),
-                seleccionado = estado.tema == TemaPantalla.NORMAL,
+                seleccionado = estado.tema == TemaPantalla.NORMAL && estado.colorFondoPersonalizado == null,
                 modifier = Modifier.weight(1f),
                 onClick = {
                     vibrarSiActivo()
@@ -370,6 +449,14 @@ fun ModoInclusivoScreen(
                 }
             )
         }
+
+        Text(
+            text = "Filtros de daltonismo",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -399,6 +486,7 @@ fun ModoInclusivoScreen(
                 }
             )
         }
+
         TarjetaCheckboxAjuste(
             titulo = "Subtítulos y lengua de señas",
             subtitulo = "En cada audio",
@@ -424,17 +512,18 @@ fun ModoInclusivoScreen(
 }
 
 @Composable
-private fun TarjetaResumenAjuste(
+private fun TarjetaModuloAjuste(
     icono: @Composable () -> Unit,
-    etiqueta: String,
     titulo: String,
-    subtitulo: String?,
-    onCambiar: () -> Unit
+    subtitulo: String,
+    onClick: () -> Unit
 ) {
     Card(
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(
             modifier = Modifier
@@ -443,41 +532,27 @@ private fun TarjetaResumenAjuste(
             verticalAlignment = Alignment.CenterVertically
         ) {
             icono()
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = etiqueta,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
-                )
                 Text(
                     text = titulo,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                if (subtitulo != null) {
-                    Text(
-                        text = subtitulo,
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Surface(
-                onClick = onCambiar,
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-            ) {
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Cambiar",
+                    text = subtitulo,
                     fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                 )
             }
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                modifier = Modifier.size(26.dp)
+            )
         }
     }
 }
@@ -487,7 +562,8 @@ internal fun TarjetaCheckboxAjuste(
     titulo: String,
     subtitulo: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    icono: ImageVector? = null
 ) {
     Card(
         modifier = Modifier
@@ -502,6 +578,15 @@ internal fun TarjetaCheckboxAjuste(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (icono != null) {
+                Icon(
+                    imageVector = icono,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = titulo,
@@ -527,13 +612,14 @@ internal fun TarjetaCheckboxAjuste(
 private fun TarjetaAtajoInclusivo(
     titulo: String,
     subtitulo: String,
+    icono: ImageVector,
     activo: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Card(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 92.dp),
+        modifier = modifier.heightIn(min = 104.dp),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = if (activo) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
@@ -542,8 +628,14 @@ private fun TarjetaAtajoInclusivo(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            Icon(
+                imageVector = icono,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
             Text(
                 text = titulo,
                 fontSize = 14.sp,
