@@ -14,6 +14,9 @@ object Validaciones {
         else -> null
     }
 
+    fun esRespuestaCorrecta(seleccion: String, respuestaCorrecta: String): Boolean =
+    seleccion.trim().equals(respuestaCorrecta.trim(), ignoreCase = true)
+
     fun correo(valor: String): String? = when {
         valor.isBlank() -> "Ingresa tu correo"
         !REGEX_CORREO.matches(valor.trim()) -> "Correo no válido"
@@ -35,3 +38,4 @@ object Validaciones {
     fun requerido(valor: String, mensaje: String): String? =
         if (valor.isBlank()) mensaje else null
 }
+
