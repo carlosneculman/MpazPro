@@ -1,11 +1,8 @@
 package cl.duoc.mpazpro.ui.ajustes
 
-import android.app.Activity
-import android.content.Intent
-import android.speech.RecognizerIntent
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,16 +16,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.util.Locale
-
 
 @Composable
 fun MiMascotaScreen(
@@ -37,7 +33,6 @@ fun MiMascotaScreen(
     onIrAFiestas: () -> Unit
 ) {
     val estado by ajustesRepositorio.estado.collectAsState()
-    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
 
     var mascotaSeleccionada by remember(estado.mascota) { mutableStateOf(estado.mascota) }
@@ -49,21 +44,8 @@ fun MiMascotaScreen(
         }
     }
 
-    val launcherVoz = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val textoReconocido = result.data
-                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                ?.firstOrNull()
-                ?.trim()
-            if (!textoReconocido.isNullOrBlank()) {
-                nombreMascota = textoReconocido.replaceFirstChar { it.uppercase() }
-            }
-        }
-    }
-
-    val nombreVisible = nombreMascota.trim().ifBlank { "Bruno" }
+    val nombreVacio = nombreMascota.trim().isEmpty()
+    val nombreVisible = nombreMascota.capitalizarNombre()
 
     Column(
         modifier = Modifier
@@ -81,7 +63,6 @@ fun MiMascotaScreen(
             }
         )
 
-
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
@@ -96,12 +77,16 @@ fun MiMascotaScreen(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(64.dp)
+                        .size(76.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surface),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(text = mascotaSeleccionada.emoji, fontSize = 38.sp)
+                    MascotaChibiAvatar(
+                        tipo = mascotaSeleccionada,
+                        saludando = true,
+                        tamano = 68.dp
+                    )
                 }
                 Surface(
                     modifier = Modifier.weight(1f),
@@ -109,8 +94,8 @@ fun MiMascotaScreen(
                     color = MaterialTheme.colorScheme.surface
                 ) {
                     Text(
-                        text = "${mascotaSeleccionada.sonido} Soy $nombreVisible, ¡vamos a aprender juntos!",
-                        fontSize = 15.sp,
+                        text = "¡Hola! ¡Soy $nombreVisible! 👋\n¡Juntos podemos lograr todo lo que nos propongamos! ✨",
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(12.dp)
@@ -118,7 +103,6 @@ fun MiMascotaScreen(
                 }
             }
         }
-
 
         Text(
             text = "Elige a tu amigo o amiga",
@@ -128,7 +112,7 @@ fun MiMascotaScreen(
         )
 
         val mascotas = MascotaTipo.entries
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             mascotas.chunked(3).forEach { fila ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -136,40 +120,88 @@ fun MiMascotaScreen(
                 ) {
                     fila.forEach { mascota ->
                         val elegida = mascotaSeleccionada == mascota
-                        Card(
-                            onClick = {
-                                vibrarSiActivo()
-                                mascotaSeleccionada = mascota
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (elegida) {
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-                                } else {
-                                    MaterialTheme.colorScheme.surface
-                                }
-                            ),
-                            border = BorderStroke(
-                                width = if (elegida) 2.5.dp else 1.dp,
-                                color = if (elegida) MaterialTheme.colorScheme.primary else Color.LightGray.copy(alpha = 0.6f)
-                            )
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 14.dp, horizontal = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(text = mascota.emoji, fontSize = 38.sp)
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = if (elegida) "${mascota.etiqueta} ✓" else mascota.etiqueta,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center
+                        val brilloElevacion by animateDpAsState(
+                            targetValue = if (elegida) 14.dp else 1.dp,
+                            label = "brilloElevacion"
+                        )
+                        val escalaCard by animateFloatAsState(
+                            targetValue = if (elegida) 1.04f else 1.0f,
+                            label = "escalaMascota"
+                        )
+                        val colorBorde by animateColorAsState(
+                            targetValue = if (elegida) MaterialTheme.colorScheme.primary else Color.LightGray.copy(alpha = 0.55f),
+                            label = "bordeIluminado"
+                        )
+                        val fondoCard by animateColorAsState(
+                            targetValue = if (elegida) Color.White else MaterialTheme.colorScheme.surface,
+                            label = "fondoMascota"
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .scale(escalaCard)
+                                .shadow(
+                                    elevation = brilloElevacion,
+                                    shape = RoundedCornerShape(18.dp),
+                                    ambientColor = Color.White,
+                                    spotColor = if (elegida) Color.White else Color.Black.copy(alpha = 0.15f)
                                 )
+                        ) {
+                            Card(
+                                onClick = {
+                                    vibrarSiActivo()
+                                    mascotaSeleccionada = mascota
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                colors = CardDefaults.cardColors(containerColor = fondoCard),
+                                border = BorderStroke(
+                                    width = if (elegida) 2.5.dp else 1.dp,
+                                    color = colorBorde
+                                )
+                            ) {
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 12.dp, horizontal = 6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        MascotaChibiAvatar(
+                                            tipo = mascota,
+                                            saludando = elegida,
+                                            tamano = 58.dp
+                                        )
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            text = mascota.etiqueta,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (elegida) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+
+                                    if (elegida) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(6.dp)
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.primary),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = "✓",
+                                                color = Color.White,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.ExtraBold
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -182,67 +214,32 @@ fun MiMascotaScreen(
         }
 
         Text(
-            text = "Ponle un nombre",
+            text = "Ponle un nombre:",
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground
         )
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OutlinedTextField(
-                value = nombreMascota,
-                onValueChange = { if (it.length <= 20) nombreMascota = it },
-                singleLine = true,
-                placeholder = { Text("Ej: Bruno") },
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.weight(1f),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.primary
-                )
-            )
-
-            Surface(
-                onClick = {
-                    vibrarSiActivo()
-                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                        putExtra(
-                            RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
-                        )
-                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale("es", "CL").toLanguageTag())
-                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Di el nombre de tu mascota")
-                    }
-                    runCatching {
-                        launcherVoz.launch(intent)
-                    }.onFailure {
-                        Toast.makeText(
-                            context,
-                            "Reconocimiento de voz no disponible en este emulador",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                },
-                modifier = Modifier.size(56.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.onBackground
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "Voz",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.background
-                    )
+        OutlinedTextField(
+            value = nombreMascota,
+            onValueChange = { if (it.length <= 20) nombreMascota = it },
+            singleLine = true,
+            isError = nombreVacio,
+            placeholder = { Text("Ej: Bruno") },
+            supportingText = {
+                if (nombreVacio) {
+                    Text("Escribe un nombre para tu mascota")
                 }
-            }
-        }
+            },
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth(),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.primary
+            )
+        )
 
         Button(
             onClick = {
@@ -250,6 +247,7 @@ fun MiMascotaScreen(
                 ajustesRepositorio.guardarMascota(mascotaSeleccionada, nombreVisible)
                 onIrAFiestas()
             },
+            enabled = !nombreVacio,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
@@ -266,14 +264,13 @@ fun MiMascotaScreen(
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
         Button(
             onClick = {
                 vibrarSiActivo()
                 ajustesRepositorio.guardarMascota(mascotaSeleccionada, nombreVisible)
                 onVolver()
             },
+            enabled = !nombreVacio,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(54.dp),
@@ -287,7 +284,6 @@ fun MiMascotaScreen(
         }
     }
 }
-
 
 @Composable
 fun FiestasChileScreen(
@@ -317,12 +313,45 @@ fun FiestasChileScreen(
             onVolver = {
                 vibrarSiActivo()
                 onVolver()
+            },
+            trailing = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        MascotaChibiCuerpoCompleto(
+                            tipo = estado.mascota,
+                            estilo = estado.estiloTraje,
+                            gorro = true,
+                            polera = true,
+                            zapatos = true,
+                            fiesta = estado.fiestaSeleccionada,
+                            tamano = 38.dp
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        Text(
+                            text = estado.nombreMascotaFormateado,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                        )
+                    }
+                }
             }
         )
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Row(
@@ -330,92 +359,69 @@ fun FiestasChileScreen(
                     .fillMaxWidth()
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surface),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(text = estado.mascota.emoji, fontSize = 36.sp)
-                    Text(
-                        text = estado.fiestaSeleccionada.emoji,
-                        fontSize = 18.sp,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(2.dp)
-                    )
-                }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = estado.fiestaSeleccionada.titulo,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = "Traje completo: gorro, polera y zapatos.\nToca la fiesta que quieras.",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
-                    )
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            EstiloTraje.entries.forEach { estilo ->
-                val activo = estado.estiloTraje == estilo
-                Surface(
-                    onClick = {
-                        vibrarSiActivo()
-                        ajustesRepositorio.elegirEstiloTraje(estilo)
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (activo) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                    } else {
-                        MaterialTheme.colorScheme.surface
-                    },
-                    border = BorderStroke(
-                        width = if (activo) 2.dp else 1.dp,
-                        color = if (activo) MaterialTheme.colorScheme.primary else Color.LightGray
-                    )
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(text = estado.fiestaSeleccionada.emoji, fontSize = 18.sp)
                         Text(
-                            text = if (activo) "${estilo.titulo} ✓" else estilo.titulo,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (activo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            text = estado.fiestaSeleccionada.titulo,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Traje completo: gorro, poncho o vestido y calzado.\n\nToca la fiesta que quieras.",
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f)
+                    )
                 }
+
+                MascotaChibiCuerpoCompleto(
+                    tipo = estado.mascota,
+                    estilo = estado.estiloTraje,
+                    gorro = true,
+                    polera = true,
+                    zapatos = true,
+                    fiesta = estado.fiestaSeleccionada,
+                    tamano = 104.dp
+                )
             }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            FiestaChile.entries.chunked(3).forEach { fila ->
+            FiestaChile.entries.chunked(2).forEach { fila ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     fila.forEach { fiesta ->
                         val elegida = estado.fiestaSeleccionada == fiesta
+                        val elevacion by animateDpAsState(
+                            targetValue = if (elegida) 8.dp else 1.dp,
+                            label = "fiestaElevacion"
+                        )
                         Card(
                             onClick = {
                                 vibrarSiActivo()
                                 ajustesRepositorio.elegirFiesta(fiesta)
                             },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(106.dp)
+                                .shadow(
+                                    elevation = elevacion,
+                                    shape = RoundedCornerShape(18.dp),
+                                    ambientColor = Color.White,
+                                    spotColor = if (elegida) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.08f)
+                                ),
+                            shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(
                                 containerColor = if (elegida) {
                                     MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
@@ -424,42 +430,69 @@ fun FiestasChileScreen(
                                 }
                             ),
                             border = BorderStroke(
-                                width = if (elegida) 2.5.dp else 1.dp,
-                                color = if (elegida) MaterialTheme.colorScheme.primary else Color.LightGray.copy(alpha = 0.6f)
+                                width = if (elegida) 2.dp else 1.dp,
+                                color = if (elegida) MaterialTheme.colorScheme.primary else Color.LightGray.copy(alpha = 0.55f)
                             )
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 12.dp, horizontal = 6.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(text = estado.mascota.emoji, fontSize = 32.sp)
-                                    Text(
-                                        text = fiesta.emoji,
-                                        fontSize = 16.sp,
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .offset(x = 8.dp, y = (-4).dp)
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            text = fiesta.titulo,
+                                            fontSize = 13.sp,
+                                            lineHeight = 16.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 2
+                                        )
+                                        Spacer(modifier = Modifier.height(3.dp))
+                                        Text(
+                                            text = fiesta.fecha,
+                                            fontSize = 11.sp,
+                                            lineHeight = 13.sp,
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                            maxLines = 2
+                                        )
+                                    }
+
+                                    MascotaChibiCuerpoCompleto(
+                                        tipo = estado.mascota,
+                                        estilo = estado.estiloTraje,
+                                        gorro = true,
+                                        polera = true,
+                                        zapatos = true,
+                                        fiesta = fiesta,
+                                        tamano = 76.dp
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = fiesta.titulo,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 2
-                                )
-                                Text(
-                                    text = fiesta.fecha,
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                                    textAlign = TextAlign.Center,
-                                    maxLines = 1
-                                )
+
+                                if (elegida) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "✓",
+                                            color = Color.White,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -476,16 +509,6 @@ fun FiestasChileScreen(
                 ajustesRepositorio.setVestirSoloEnFiesta(it)
             }
         )
-
-        Text(
-            text = "Después puedes quitar o cambiar cada pieza.",
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
 
         Button(
             onClick = {
@@ -527,14 +550,13 @@ fun PiezasTrajeScreen(
     }
 
     val estilo = estado.estiloTraje
-    val nombreCortoEstilo = if (estilo == EstiloTraje.HUASO) "Huaso" else "China"
-    val tituloTraje = if (estilo == EstiloTraje.HUASO) "Traje de huaso" else "Traje de china o huasa"
+    val detalle = detalleTrajeDe(estado.fiestaSeleccionada, estilo)
     val piezasPuestas = listOf(gorro, polera, zapatos).count { it }
 
     val subtituloEstado = when (piezasPuestas) {
-        3 -> "Traje completo puesto. Quita o deja cada pieza como quieras."
-        0 -> "Sin piezas puestas. Toca cualquier prenda para ponérsela."
-        else -> "$piezasPuestas de 3 piezas puestas. Quita o deja cada pieza como quieras."
+        3 -> "Traje tradicional puesto.\nQuita o deja cada pieza como quieras."
+        0 -> "Sin piezas puestas.\nToca cualquier prenda para ponérsela."
+        else -> "$piezasPuestas de 3 piezas puestas.\nQuita o deja cada pieza como quieras."
     }
 
     Column(
@@ -546,7 +568,7 @@ fun PiezasTrajeScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         BarraVolverAjustes(
-            titulo = "${estado.fiestaSeleccionada.titulo} · $nombreCortoEstilo",
+            titulo = "${estado.fiestaSeleccionada.titulo} · Vestimenta",
             onVolver = {
                 vibrarSiActivo()
                 onVolver()
@@ -565,38 +587,31 @@ fun PiezasTrajeScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surface),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(text = estado.mascota.emoji, fontSize = 36.sp)
-                        if (gorro) {
-                            Text(
-                                text = estilo.emojiGorro,
-                                fontSize = 18.sp,
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .offset(y = (-2).dp)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        if (polera) Text(text = estilo.emojiPolera, fontSize = 15.sp)
-                        if (zapatos) Text(text = estilo.emojiZapatos, fontSize = 15.sp)
-                    }
+                Box(
+                    modifier = Modifier
+                        .size(120.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surface),
+                    contentAlignment = Alignment.Center
+                ) {
+                    MascotaChibiCuerpoCompleto(
+                        tipo = estado.mascota,
+                        estilo = estilo,
+                        gorro = gorro,
+                        polera = polera,
+                        zapatos = zapatos,
+                        fiesta = estado.fiestaSeleccionada,
+                        tamano = 112.dp
+                    )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = tituloTraje,
+                        text = if (piezasPuestas == 3) "Traje tradicional puesto." else "Personaliza el traje",
                         fontSize = 17.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = subtituloEstado,
                         fontSize = 13.sp,
@@ -613,10 +628,47 @@ fun PiezasTrajeScreen(
             color = MaterialTheme.colorScheme.onBackground
         )
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            EstiloTraje.entries.forEach { opcion ->
+                val activo = estilo == opcion
+                Surface(
+                    onClick = {
+                        vibrarSiActivo()
+                        ajustesRepositorio.elegirEstiloTraje(opcion)
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(46.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (activo) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                    border = BorderStroke(
+                        width = if (activo) 2.dp else 1.dp,
+                        color = if (activo) MaterialTheme.colorScheme.primary else Color.LightGray
+                    )
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = opcion.titulo,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (activo) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            }
+        }
+
         TarjetaPiezaTraje(
-            emoji = estilo.emojiGorro,
-            titulo = "Gorro",
-            descripcion = estilo.nombreGorro,
+            emoji = detalle.emojiGorro,
+            titulo = detalle.tituloGorro,
+            descripcion = detalle.descripcionGorro,
             puesto = gorro,
             onToggle = {
                 vibrarSiActivo()
@@ -625,9 +677,9 @@ fun PiezasTrajeScreen(
         )
 
         TarjetaPiezaTraje(
-            emoji = estilo.emojiPolera,
-            titulo = "Polera",
-            descripcion = estilo.nombrePolera,
+            emoji = detalle.emojiPrenda,
+            titulo = detalle.tituloPrenda,
+            descripcion = detalle.descripcionPrenda,
             puesto = polera,
             onToggle = {
                 vibrarSiActivo()
@@ -636,9 +688,9 @@ fun PiezasTrajeScreen(
         )
 
         TarjetaPiezaTraje(
-            emoji = estilo.emojiZapatos,
-            titulo = "Zapatos",
-            descripcion = estilo.nombreZapatos,
+            emoji = detalle.emojiCalzado,
+            titulo = detalle.tituloCalzado,
+            descripcion = detalle.descripcionCalzado,
             puesto = zapatos,
             onToggle = {
                 vibrarSiActivo()
@@ -689,8 +741,6 @@ fun PiezasTrajeScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
-
         Button(
             onClick = {
                 vibrarSiActivo()
@@ -711,13 +761,14 @@ fun PiezasTrajeScreen(
     }
 }
 
-
 @Composable
 private fun BarraVolverAjustes(
     titulo: String,
-    onVolver: () -> Unit
+    onVolver: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null
 ) {
     Row(
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -728,20 +779,22 @@ private fun BarraVolverAjustes(
             shadowElevation = 1.dp
         ) {
             Text(
-                text = "Volver",
+                text = "← Volver",
                 fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
             )
         }
         Text(
             text = titulo,
-            fontSize = 20.sp,
+            fontSize = 19.sp,
             fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1
+            maxLines = 1,
+            modifier = Modifier.weight(1f)
         )
+        trailing?.invoke()
     }
 }
 

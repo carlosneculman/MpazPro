@@ -23,7 +23,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-
 @Composable
 fun AjustesPrincipalScreen(
     ajustesRepositorio: AjustesRepositorio,
@@ -57,12 +56,20 @@ fun AjustesPrincipalScreen(
             icono = {
                 Box(
                     modifier = Modifier
-                        .size(54.dp)
+                        .size(60.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(text = estado.mascota.emoji, fontSize = 30.sp)
+                    MascotaChibiCuerpoCompleto(
+                        tipo = estado.mascota,
+                        estilo = estado.estiloTraje,
+                        gorro = estado.gorroPuesto,
+                        polera = estado.poleraPuesta,
+                        zapatos = estado.zapatosPuestos,
+                        fiesta = estado.fiestaSeleccionada,
+                        tamano = 54.dp
+                    )
                 }
             },
             etiqueta = "Mi mascota",
@@ -78,7 +85,7 @@ fun AjustesPrincipalScreen(
             icono = {
                 Box(
                     modifier = Modifier
-                        .size(54.dp)
+                        .size(60.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.secondary),
                     contentAlignment = Alignment.Center
@@ -146,7 +153,6 @@ fun AjustesPrincipalScreen(
         Spacer(modifier = Modifier.height(16.dp))
     }
 }
-
 
 @Composable
 fun ModoInclusivoScreen(
@@ -301,7 +307,7 @@ fun ModoInclusivoScreen(
                     )
                 }
                 Text(
-                    text = "Hola, soy ${estado.nombreMascota}.",
+                    text = "Hola, soy ${estado.nombreMascotaFormateado}.",
                     fontSize = (18 * estado.escalaTexto).sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface

@@ -28,6 +28,11 @@ import androidx.compose.ui.unit.*
 import cl.duoc.mpazpro.data.PokemonRepository
 import cl.duoc.mpazpro.domain.*
 import cl.duoc.mpazpro.nativo.rememberReproductorAudio
+import cl.duoc.mpazpro.ui.ajustes.MascotaChibiAvatar
+import cl.duoc.mpazpro.ui.ajustes.MascotaChibiCuerpoCompleto
+import cl.duoc.mpazpro.ui.ajustes.MascotaTipo
+import cl.duoc.mpazpro.ui.ajustes.capitalizarNombre
+import cl.duoc.mpazpro.ui.ajustes.leerEstadoAjustesSnapshot
 import cl.duoc.mpazpro.ui.components.*
 import cl.duoc.mpazpro.ui.theme.*
 import coil.compose.AsyncImage
@@ -44,6 +49,13 @@ fun InicioScreen(
     mascotaEmoji: String = "🐶",
     mascotaNombre: String = "Copito"
 ) {
+    val context = LocalContext.current
+    val ajustesSnapshot = remember(mascotaEmoji, mascotaNombre) {
+        leerEstadoAjustesSnapshot(context)
+    }
+    val tipoMascota = MascotaTipo.porEmoji(mascotaEmoji) ?: ajustesSnapshot.mascota
+    val nombreVisible = mascotaNombre.capitalizarNombre()
+
     val frasesMascota = remember {
         listOf("¡Vamos!", "¡Tú puedes!", "¡A jugar!", "¡Genial!")
     }
@@ -148,35 +160,36 @@ fun InicioScreen(
 
                 Spacer(Modifier.width(10.dp))
 
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
-                    modifier = Modifier.clickable {
-                        indiceFrase = (indiceFrase + 1) % frasesMascota.size
-                    }
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable {
+                            indiceFrase = (indiceFrase + 1) % frasesMascota.size
+                        }
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = frasesMascota[indiceFrase],
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = mascotaEmoji,
-                            fontSize = 30.sp
-                        )
-                        Text(
-                            text = mascotaNombre,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                    }
+                    Text(
+                        text = frasesMascota[indiceFrase],
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    MascotaChibiCuerpoCompleto(
+                        tipo = tipoMascota,
+                        estilo = ajustesSnapshot.estiloTraje,
+                        gorro = ajustesSnapshot.gorroPuesto,
+                        polera = ajustesSnapshot.poleraPuesta,
+                        zapatos = ajustesSnapshot.zapatosPuestos,
+                        fiesta = ajustesSnapshot.fiestaSeleccionada,
+                        tamano = 78.dp
+                    )
+                    Text(
+                        text = nombreVisible,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
                 }
             }
 
@@ -343,6 +356,9 @@ fun LeccionScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
+    val tipoMascota = MascotaTipo.porEmoji(mascotaEmoji) ?: MascotaTipo.PERRO
+    val nombreVisible = mascotaNombre.capitalizarNombre()
+
     val pokemonRepo = remember { PokemonRepository(context) }
     var pokemonGanado by remember { mutableStateOf<Pokemon?>(null) }
 
@@ -442,10 +458,14 @@ fun LeccionScreen(
                                 shape = CircleShape,
                                 color = MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(1.5.dp, colores.principal),
-                                modifier = Modifier.size(54.dp)
+                                modifier = Modifier.size(56.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text(text = mascotaEmoji, fontSize = 30.sp)
+                                    MascotaChibiAvatar(
+                                        tipo = tipoMascota,
+                                        saludando = true,
+                                        tamano = 48.dp
+                                    )
                                 }
                             }
                             Spacer(modifier = Modifier.width(10.dp))
@@ -457,7 +477,7 @@ fun LeccionScreen(
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     Text(
-                                        text = "Pista de $mascotaNombre:",
+                                        text = "Pista de $nombreVisible:",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = colores.principal

@@ -10,6 +10,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+private const val PREFS_AJUSTES_NAME = "mpazpro_ajustes_v2"
+
+fun String.capitalizarNombre(): String {
+    val limpio = trim().ifBlank { "Bruno" }
+    return limpio.replaceFirstChar { it.uppercase() }
+}
+
 enum class MascotaTipo(
     val etiqueta: String,
     val articulo: String,
@@ -20,7 +27,11 @@ enum class MascotaTipo(
     PERRO("Perro", "el perro", "🐶", "¡Guau!"),
     HAMSTER("Hámster", "el hámster", "🐹", "¡Hola!"),
     CUY("Cuy", "el cuy", "🦫", "¡Cui cui!"),
-    LORO("Loro", "el loro", "🦜", "¡Hola amigo!")
+    LORO("Loro", "el loro", "🦜", "¡Hola amigo!");
+
+    companion object {
+        fun porEmoji(emoji: String): MascotaTipo? = entries.firstOrNull { it.emoji == emoji }
+    }
 }
 
 enum class FiestaChile(
@@ -38,6 +49,7 @@ enum class FiestaChile(
 
 enum class EstiloTraje(
     val titulo: String,
+    val etiquetaSuperior: String,
     val nombreGorro: String,
     val nombrePolera: String,
     val nombreZapatos: String,
@@ -45,24 +57,122 @@ enum class EstiloTraje(
     val emojiPolera: String,
     val emojiZapatos: String
 ) {
-    HUASO(
-        titulo = "Huaso",
+    MASCULINO(
+        titulo = "Masculino ♂️",
+        etiquetaSuperior = "Poncho / Traje",
         nombreGorro = "Chupalla de paja",
-        nombrePolera = "Camisa blanca con faja",
-        nombreZapatos = "Botas",
+        nombrePolera = "Chamanto tradicional",
+        nombreZapatos = "Botas de cuero",
         emojiGorro = "👒",
-        emojiPolera = "👕",
+        emojiPolera = "🧥",
         emojiZapatos = "👢"
     ),
-    CHINA_HUASA(
-        titulo = "China / Huasa",
-        nombreGorro = "Flores en el pelo",
+    FEMENINO(
+        titulo = "Femenino ♀️",
+        etiquetaSuperior = "Vestido / Traje",
+        nombreGorro = "Flores tradicionales en el pelo",
         nombrePolera = "Vestido floreado con delantal",
-        nombreZapatos = "Zapatos de tacón bajo",
+        nombreZapatos = "Zapatos tradicionales",
         emojiGorro = "🌺",
         emojiPolera = "👗",
         emojiZapatos = "👠"
     )
+}
+
+data class DetalleTraje(
+    val tituloGorro: String,
+    val descripcionGorro: String,
+    val emojiGorro: String,
+    val tituloPrenda: String,
+    val descripcionPrenda: String,
+    val emojiPrenda: String,
+    val tituloCalzado: String,
+    val descripcionCalzado: String,
+    val emojiCalzado: String
+)
+
+fun detalleTrajeDe(fiesta: FiestaChile, estilo: EstiloTraje): DetalleTraje {
+    val masc = estilo == EstiloTraje.MASCULINO
+    return when (fiesta) {
+        FiestaChile.FIESTAS_PATRIAS -> if (masc) {
+            DetalleTraje(
+                "Gorro", "Chupalla de paja con cinta tricolor", "👒",
+                "Poncho / Manta", "Chamanto huaso con banderita", "🧥",
+                "Calzado", "Botas corraleras cafés", "👢"
+            )
+        } else {
+            DetalleTraje(
+                "Tocado", "Corona de copihues y flores", "🌺",
+                "Vestido", "Vestido floreado con delantal blanco", "👗",
+                "Calzado", "Zapatos negros tradicionales", "👠"
+            )
+        }
+        FiestaChile.LA_TIRANA -> if (masc) {
+            DetalleTraje(
+                "Corona", "Máscara y corona de Diablada", "🎭",
+                "Traje ceremonial", "Pechera bordada y capa roja", "🧣",
+                "Calzado", "Botas altas de baile nortino", "👢"
+            )
+        } else {
+            DetalleTraje(
+                "Diadema", "Diadema andina con plumas", "👑",
+                "Traje ceremonial", "Pollera bordada y capa brillante", "👗",
+                "Calzado", "Botines festivos bordados", "🥾"
+            )
+        }
+        FiestaChile.TAPATI_RAPA_NUI -> if (masc) {
+            DetalleTraje(
+                "Tocado", "Hau tradicional de plumas", "🪶",
+                "Atuendo", "Collar de flores y falda polinésica", "🌺",
+                "Calzado", "Tobilleras tejidas con plumas", "🩴"
+            )
+        } else {
+            DetalleTraje(
+                "Corona", "Corona de plumas con flor de hibisco", "🌺",
+                "Atuendo", "Collar floral y falda tropical", "🌸",
+                "Calzado", "Tobilleras florales tejidas", "🩴"
+            )
+        }
+        FiestaChile.WE_TRIPANTU -> if (masc) {
+            DetalleTraje(
+                "Cintillo", "Trarilonko tejido mapuche", "🎀",
+                "Poncho", "Maküñ negro con grecas y kultrún", "🥁",
+                "Calzado", "Calzado oscuro tradicional", "👞"
+            )
+        } else {
+            DetalleTraje(
+                "Cintillo", "Trarilonko con detalles de plata", "✨",
+                "Vestimenta", "Küpam con trapelakucha y kultrún", "🥁",
+                "Calzado", "Calzado oscuro tradicional", "👞"
+            )
+        }
+        FiestaChile.CUASIMODO -> if (masc) {
+            DetalleTraje(
+                "Gorro", "Chupalla con pañuelo blanco", "👒",
+                "Capa", "Esclavina blanca con cruz dorada", "🕊️",
+                "Calzado", "Botines festivos tradicionales", "👢"
+            )
+        } else {
+            DetalleTraje(
+                "Pañuelo", "Pañuelo blanco con lazo amarillo", "🌼",
+                "Capa y vestido", "Esclavina festiva con cruz dorada", "👗",
+                "Calzado", "Zapatos claros de fiesta", "👠"
+            )
+        }
+        FiestaChile.CHILOE -> if (masc) {
+            DetalleTraje(
+                "Gorro", "Gorro chilote de lana con pompón", "🧶",
+                "Poncho", "Poncho de lana cruda y barquito", "⛵",
+                "Calzado", "Botas abrigadas de cuero", "🥾"
+            )
+        } else {
+            DetalleTraje(
+                "Gorro", "Gorro tejido abrigado con pompón", "🧶",
+                "Poncho y falda", "Chal de lana cruda con canastita", "🧺",
+                "Calzado", "Botas abrigadas de lana", "🥾"
+            )
+        }
+    }
 }
 
 enum class TemaPantalla(val titulo: String) {
@@ -80,10 +190,10 @@ enum class FiltroColor(val titulo: String) {
 }
 
 data class AjustesEstado(
-    val mascota: MascotaTipo = MascotaTipo.PERRO,
+    val mascota: MascotaTipo = MascotaTipo.CUY,
     val nombreMascota: String = "Bruno",
     val fiestaSeleccionada: FiestaChile = FiestaChile.FIESTAS_PATRIAS,
-    val estiloTraje: EstiloTraje = EstiloTraje.HUASO,
+    val estiloTraje: EstiloTraje = EstiloTraje.MASCULINO,
     val vestirSoloEnFiesta: Boolean = true,
     val gorroPuesto: Boolean = true,
     val poleraPuesta: Boolean = true,
@@ -97,8 +207,11 @@ data class AjustesEstado(
     val subtitulosYSenas: Boolean = true,
     val avisosVibracionYLuz: Boolean = true
 ) {
+    val nombreMascotaFormateado: String
+        get() = nombreMascota.capitalizarNombre()
+
     val descripcionMascota: String
-        get() = "${nombreMascota.ifBlank { "Bruno" }} ${mascota.articulo}"
+        get() = "$nombreMascotaFormateado ${mascota.articulo}"
 
     val etiquetaTamanoLetra: String
         get() = when {
@@ -111,53 +224,60 @@ data class AjustesEstado(
         get() = "$etiquetaTamanoLetra · Tema ${tema.titulo.lowercase()}"
 }
 
+fun leerEstadoAjustesSnapshot(context: Context): AjustesEstado {
+    val prefs = context.applicationContext.getSharedPreferences(PREFS_AJUSTES_NAME, Context.MODE_PRIVATE)
+    return cargarAjustesDesdePrefs(prefs)
+}
 
+private fun cargarEstiloSeguro(valor: String?): EstiloTraje = when (valor) {
+    "HUASO", EstiloTraje.MASCULINO.name -> EstiloTraje.MASCULINO
+    "CHINA_HUASA", EstiloTraje.FEMENINO.name -> EstiloTraje.FEMENINO
+    else -> EstiloTraje.MASCULINO
+}
+
+private fun cargarAjustesDesdePrefs(prefs: SharedPreferences): AjustesEstado {
+    return AjustesEstado(
+        mascota = runCatching {
+            MascotaTipo.valueOf(prefs.getString("mascota", MascotaTipo.CUY.name)!!)
+        }.getOrDefault(MascotaTipo.CUY),
+        nombreMascota = (prefs.getString("nombre_mascota", "Bruno") ?: "Bruno").capitalizarNombre(),
+        fiestaSeleccionada = runCatching {
+            FiestaChile.valueOf(prefs.getString("fiesta_chile", FiestaChile.FIESTAS_PATRIAS.name)!!)
+        }.getOrDefault(FiestaChile.FIESTAS_PATRIAS),
+        estiloTraje = cargarEstiloSeguro(prefs.getString("estilo_traje", EstiloTraje.MASCULINO.name)),
+        vestirSoloEnFiesta = prefs.getBoolean("solo_en_fiesta", true),
+        gorroPuesto = prefs.getBoolean("pieza_gorro", true),
+        poleraPuesta = prefs.getBoolean("pieza_polera", true),
+        zapatosPuestos = prefs.getBoolean("pieza_zapatos", true),
+        lecturaVozAlta = prefs.getBoolean("lectura_voz_alta", true),
+        comandosVoz = prefs.getBoolean("comandos_voz", true),
+        recordatorioEstudio = prefs.getBoolean("recordatorio_estudio", false),
+        escalaTexto = prefs.getFloat("escala_texto", 1.0f),
+        tema = runCatching {
+            TemaPantalla.valueOf(prefs.getString("tema_pantalla", TemaPantalla.NORMAL.name)!!)
+        }.getOrDefault(TemaPantalla.NORMAL),
+        filtroColor = runCatching {
+            FiltroColor.valueOf(prefs.getString("filtro_color", FiltroColor.SIN_FILTRO.name)!!)
+        }.getOrDefault(FiltroColor.SIN_FILTRO),
+        subtitulosYSenas = prefs.getBoolean("subtitulos_senas", true),
+        avisosVibracionYLuz = prefs.getBoolean("vibracion_luz", true)
+    )
+}
 
 class AjustesRepositorio(context: Context) {
 
     private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences("mpazpro_ajustes_v2", Context.MODE_PRIVATE)
+        context.applicationContext.getSharedPreferences(PREFS_AJUSTES_NAME, Context.MODE_PRIVATE)
 
-    private val _estado = MutableStateFlow(cargarEstado())
+    private val _estado = MutableStateFlow(cargarAjustesDesdePrefs(prefs))
     val estado: StateFlow<AjustesEstado> = _estado.asStateFlow()
-
-    private fun cargarEstado(): AjustesEstado {
-        return AjustesEstado(
-            mascota = runCatching {
-                MascotaTipo.valueOf(prefs.getString(KEY_MASCOTA, MascotaTipo.PERRO.name)!!)
-            }.getOrDefault(MascotaTipo.PERRO),
-            nombreMascota = prefs.getString(KEY_NOMBRE_MASCOTA, "Bruno") ?: "Bruno",
-            fiestaSeleccionada = runCatching {
-                FiestaChile.valueOf(prefs.getString(KEY_FIESTA, FiestaChile.FIESTAS_PATRIAS.name)!!)
-            }.getOrDefault(FiestaChile.FIESTAS_PATRIAS),
-            estiloTraje = runCatching {
-                EstiloTraje.valueOf(prefs.getString(KEY_ESTILO_TRAJE, EstiloTraje.HUASO.name)!!)
-            }.getOrDefault(EstiloTraje.HUASO),
-            vestirSoloEnFiesta = prefs.getBoolean(KEY_SOLO_EN_FIESTA, true),
-            gorroPuesto = prefs.getBoolean(KEY_GORRO, true),
-            poleraPuesta = prefs.getBoolean(KEY_POLERA, true),
-            zapatosPuestos = prefs.getBoolean(KEY_ZAPATOS, true),
-            lecturaVozAlta = prefs.getBoolean(KEY_TTS, true),
-            comandosVoz = prefs.getBoolean(KEY_VOZ, true),
-            recordatorioEstudio = prefs.getBoolean(KEY_RECORDATORIO, false),
-            escalaTexto = prefs.getFloat(KEY_ESCALA_TEXTO, 1.0f),
-            tema = runCatching {
-                TemaPantalla.valueOf(prefs.getString(KEY_TEMA, TemaPantalla.NORMAL.name)!!)
-            }.getOrDefault(TemaPantalla.NORMAL),
-            filtroColor = runCatching {
-                FiltroColor.valueOf(prefs.getString(KEY_FILTRO_COLOR, FiltroColor.SIN_FILTRO.name)!!)
-            }.getOrDefault(FiltroColor.SIN_FILTRO),
-            subtitulosYSenas = prefs.getBoolean(KEY_SUBTITULOS, true),
-            avisosVibracionYLuz = prefs.getBoolean(KEY_VIBRACION_LUZ, true)
-        )
-    }
 
     private fun actualizar(bloque: (AjustesEstado) -> AjustesEstado) {
         val nuevo = bloque(_estado.value)
         _estado.value = nuevo
         prefs.edit()
             .putString(KEY_MASCOTA, nuevo.mascota.name)
-            .putString(KEY_NOMBRE_MASCOTA, nuevo.nombreMascota)
+            .putString(KEY_NOMBRE_MASCOTA, nuevo.nombreMascota.capitalizarNombre())
             .putString(KEY_FIESTA, nuevo.fiestaSeleccionada.name)
             .putString(KEY_ESTILO_TRAJE, nuevo.estiloTraje.name)
             .putBoolean(KEY_SOLO_EN_FIESTA, nuevo.vestirSoloEnFiesta)
@@ -176,7 +296,7 @@ class AjustesRepositorio(context: Context) {
     }
 
     fun guardarMascota(tipo: MascotaTipo, nombre: String) = actualizar {
-        it.copy(mascota = tipo, nombreMascota = nombre.trim().ifBlank { "Bruno" })
+        it.copy(mascota = tipo, nombreMascota = nombre.capitalizarNombre())
     }
     fun elegirFiesta(fiesta: FiestaChile) = actualizar { it.copy(fiestaSeleccionada = fiesta) }
     fun elegirEstiloTraje(estilo: EstiloTraje) = actualizar { it.copy(estiloTraje = estilo) }
