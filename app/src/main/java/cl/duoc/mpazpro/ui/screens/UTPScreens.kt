@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,6 +31,8 @@ import cl.duoc.mpazpro.domain.EstadoRevisionUtp
 import cl.duoc.mpazpro.domain.Materia
 import cl.duoc.mpazpro.domain.SolicitudUtp
 import cl.duoc.mpazpro.nativo.rememberReproductorAudio
+import cl.duoc.mpazpro.ui.ajustes.AjustesEstado
+import cl.duoc.mpazpro.ui.components.TarjetaMascotaAnimo
 import cl.duoc.mpazpro.ui.theme.Primario
 import cl.duoc.mpazpro.viewmodel.AprendizajeViewModel
 import cl.duoc.mpazpro.viewmodel.AppViewModelProvider
@@ -54,6 +57,8 @@ private fun Materia.colorAsignaturaUtp(): Color = when (this) {
 @Composable
 fun UTPScreen(
     navPerfil: () -> Unit,
+    navAjustes: () -> Unit = {},
+    ajustesEstado: AjustesEstado? = null,
     vm: AprendizajeViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val uiState by vm.utpState.collectAsStateWithLifecycle()
@@ -63,22 +68,43 @@ fun UTPScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Jefatura UTP", fontWeight = FontWeight.Bold, fontSize = 22.sp) },
+                title = {
+                    Text(
+                        "Jefatura UTP",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 22.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                },
                 actions = {
+                    IconButton(onClick = navAjustes) {
+                        Icon(
+                            Icons.Default.Settings,
+                            contentDescription = "Ajustes",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                     IconButton(onClick = navPerfil) {
-                        Icon(Icons.Default.Person, contentDescription = "Perfil")
+                        Icon(
+                            Icons.Default.Person,
+                            contentDescription = "Perfil",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
             )
         }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFFF5F5F5))
+                .background(MaterialTheme.colorScheme.background)
                 .padding(padding)
                 .padding(horizontal = 16.dp)
         ) {
@@ -135,11 +161,15 @@ fun UTPScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+
+            TarjetaMascotaAnimo(ajustesEstado = ajustesEstado)
+
+            Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = "Filtrar por asignatura:",
                 fontSize = 14.sp,
-                color = Color.DarkGray,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
                 fontWeight = FontWeight.Medium
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -167,14 +197,14 @@ fun UTPScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = "Solicitudes de Aprobación",
                 fontWeight = FontWeight.Bold,
                 fontSize = 19.sp,
-                color = Color.Black
+                color = MaterialTheme.colorScheme.onBackground
             )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -205,7 +235,7 @@ private fun ChipFiltroAsignatura(
             .clip(RoundedCornerShape(50))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(50),
-        color = if (seleccionado) colorActivo else Color.White,
+        color = if (seleccionado) colorActivo else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
             width = 1.dp,
             color = if (seleccionado) colorActivo else colorActivo.copy(alpha = 0.45f)
@@ -216,7 +246,7 @@ private fun ChipFiltroAsignatura(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
             fontSize = 13.sp,
             fontWeight = if (seleccionado) FontWeight.Bold else FontWeight.Medium,
-            color = if (seleccionado) Color.White else Color.Black
+            color = if (seleccionado) Color.White else MaterialTheme.colorScheme.onSurface
         )
     }
 }
@@ -232,7 +262,7 @@ private fun TarjetaSolicitudUtp(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
@@ -245,7 +275,7 @@ private fun TarjetaSolicitudUtp(
                     text = item.materia.name,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Primario
+                    color = MaterialTheme.colorScheme.primary
                 )
 
                 when (item.estado) {
@@ -293,19 +323,19 @@ private fun TarjetaSolicitudUtp(
                 text = item.titulo,
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
-                color = Color.Black
+                color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = "Docente: ${item.docente}",
                 fontSize = 13.sp,
-                color = Color.DarkGray
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = item.descripcion,
                 fontSize = 14.sp,
-                color = Color.Black.copy(alpha = 0.8f)
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
             )
 
             if (item.estado == EstadoRevisionUtp.PENDIENTE) {

@@ -33,7 +33,8 @@ fun AjustesPrincipalScreen(
     ajustesRepositorio: AjustesRepositorio,
     onIrAMascota: () -> Unit,
     onIrAColores: () -> Unit = {},
-    onIrAModoInclusivo: () -> Unit
+    onIrAModoInclusivo: () -> Unit,
+    onVolver: (() -> Unit)? = null
 ) {
     val estado by ajustesRepositorio.estado.collectAsState()
     val haptic = LocalHapticFeedback.current
@@ -53,12 +54,54 @@ fun AjustesPrincipalScreen(
             .padding(horizontal = 16.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(
-            text = "Ajustes",
-            fontSize = 26.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
+        if (onVolver != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    onClick = {
+                        vibrarSiActivo()
+                        onVolver()
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 1.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Volver",
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Volver",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+                Text(
+                    text = "Ajustes",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+        } else {
+            Text(
+                text = "Ajustes",
+                fontSize = 26.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+        }
 
         TarjetaModuloAjuste(
             icono = {

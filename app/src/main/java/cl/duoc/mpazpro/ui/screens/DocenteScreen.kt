@@ -28,13 +28,16 @@ import androidx.compose.ui.unit.sp
 import cl.duoc.mpazpro.domain.*
 import cl.duoc.mpazpro.nativo.obtenerRutaAudioGuardado
 import cl.duoc.mpazpro.nativo.rememberSelectorAudio
+import cl.duoc.mpazpro.ui.ajustes.AjustesEstado
 import cl.duoc.mpazpro.ui.components.*
 import cl.duoc.mpazpro.ui.theme.Primario
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DocenteScreen(
-    navPerfil: () -> Unit
+    navPerfil: () -> Unit,
+    navAjustes: () -> Unit = {},
+    ajustesEstado: AjustesEstado? = null
 ) {
     var materiaSeleccionada by rememberSaveable { mutableStateOf(Materia.LENGUAJE) }
     var numeroLeccionEditando by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -84,18 +87,42 @@ fun DocenteScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Panel Docente", fontWeight = FontWeight.Bold) },
+                title = {
+                    Text(
+                        "Panel Docente",
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                },
                 actions = {
                     IconButton(onClick = { mostrarInforme = true }) {
-                        Icon(Icons.Default.Assessment, contentDescription = "Informe Pedagógico", tint = Primario)
+                        Icon(
+                            Icons.Default.Assessment,
+                            contentDescription = "Informe Pedagógico",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    IconButton(onClick = navAjustes) {
+                        Icon(
+                            Icons.Default.Settings,
+                            contentDescription = "Ajustes",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                     IconButton(onClick = navPerfil) {
-                        Icon(Icons.Default.Person, contentDescription = "Perfil")
+                        Icon(
+                            Icons.Default.Person,
+                            contentDescription = "Perfil",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White)
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
             )
         },
         floatingActionButton = {
@@ -111,7 +138,7 @@ fun DocenteScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFFF5F5F5))
+                .background(MaterialTheme.colorScheme.background)
                 .padding(padding)
                 .padding(horizontal = 16.dp)
         ) {
@@ -136,8 +163,17 @@ fun DocenteScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-            Text("Selecciona una asignatura:", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.DarkGray)
+            Spacer(modifier = Modifier.height(12.dp))
+
+            TarjetaMascotaAnimo(ajustesEstado = ajustesEstado)
+
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                "Selecciona una asignatura:",
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
+            )
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -152,7 +188,7 @@ fun DocenteScreen(
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
                             .clickable { materiaSeleccionada = materia },
-                        color = if (seleccionada) colorMateria else Color.White,
+                        color = if (seleccionada) colorMateria else MaterialTheme.colorScheme.surface,
                         border = BorderStroke(1.dp, if (seleccionada) colorMateria else Color.LightGray),
                         shape = RoundedCornerShape(12.dp)
                     ) {
@@ -171,7 +207,7 @@ fun DocenteScreen(
                                 text = materia.titulo,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (seleccionada) Color.White else Color.Black,
+                                color = if (seleccionada) Color.White else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -180,23 +216,29 @@ fun DocenteScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Lecciones del Curso", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Color.Black)
+                Text(
+                    "Lecciones del Curso",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
                 TextButton(onClick = { mostrarInforme = true }) {
-                    Text("Ver Reporte Curso", color = Primario, fontWeight = FontWeight.Bold)
+                    Text("Ver Reporte Curso", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 16.dp)
             ) {
                 items(listaLecciones) { leccion ->
                     val colorMateria = materiaSeleccionada.colores().principal
@@ -204,7 +246,7 @@ fun DocenteScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { numeroLeccionEditando = leccion.numero },
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                     ) {
                         Row(
@@ -222,8 +264,17 @@ fun DocenteScreen(
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(leccion.titulo, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                                Text(leccion.descripcion, fontSize = 12.sp, color = Color.Gray)
+                                Text(
+                                    leccion.titulo,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    leccion.descripcion,
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                                )
                                 leccion.objetivoRelacionado?.let {
                                     Text(
                                         text = "OA: ${it.codigoOficial} - ${it.ejeCurricular}",
@@ -339,6 +390,7 @@ private fun EditorLeccionDocenteView(
     val colorMateria = materia.colores().principal
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = {
@@ -361,7 +413,7 @@ private fun EditorLeccionDocenteView(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.White)
+                .background(MaterialTheme.colorScheme.background)
                 .padding(padding)
                 .verticalScroll(scrollState)
                 .padding(20.dp)
@@ -405,7 +457,7 @@ private fun EditorLeccionDocenteView(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFF8F9FA)),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 border = BorderStroke(1.dp, Color(0xFFE0E0E0))
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -413,12 +465,12 @@ private fun EditorLeccionDocenteView(
                         text = "Audio de apoyo para el estudiante",
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp,
-                        color = Color.Black
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = "Selecciona cualquier audio de tu dispositivo. El reproductor tomará su duración automáticamente.",
                         fontSize = 13.sp,
-                        color = Color.Gray
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                     )
                     Spacer(modifier = Modifier.height(12.dp))
 

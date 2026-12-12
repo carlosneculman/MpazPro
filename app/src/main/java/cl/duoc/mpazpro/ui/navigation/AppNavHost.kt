@@ -133,13 +133,17 @@ fun AppNavHost(
 
         composable(Rutas.UTP) {
             UTPScreen(
-                navPerfil = { navController.navigate(Rutas.PERFIL) { launchSingleTop = true } }
+                navPerfil = { navController.navigate(Rutas.PERFIL) { launchSingleTop = true } },
+                navAjustes = { navController.navigate(Rutas.AJUSTES) { launchSingleTop = true } },
+                ajustesEstado = ajustesEstado
             )
         }
 
         composable(Rutas.DOCENTE) {
             DocenteScreen(
-                navPerfil = { navController.navigate(Rutas.PERFIL) { launchSingleTop = true } }
+                navPerfil = { navController.navigate(Rutas.PERFIL) { launchSingleTop = true } },
+                navAjustes = { navController.navigate(Rutas.AJUSTES) { launchSingleTop = true } },
+                ajustesEstado = ajustesEstado
             )
         }
 
@@ -209,62 +213,72 @@ fun AppNavHost(
         }
 
         composable(Rutas.AJUSTES) {
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.background,
-                bottomBar = {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                        NavigationBarItem(
-                            selected = false,
-                            onClick = {
-                                navController.navigate(Rutas.ESTUDIANTE) {
-                                    popUpTo(Rutas.ESTUDIANTE) { inclusive = true }
-                                    launchSingleTop = true
-                                }
-                            },
-                            icon = { Icon(Icons.Default.Home, null, Modifier.size(28.dp)) },
-                            label = { Text("Inicio", fontSize = 14.sp) },
-                            colors = NavigationBarItemDefaults.colors(
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+            if (esEstudiante) {
+                Scaffold(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    bottomBar = {
+                        NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                            NavigationBarItem(
+                                selected = false,
+                                onClick = {
+                                    navController.navigate(Rutas.ESTUDIANTE) {
+                                        popUpTo(Rutas.ESTUDIANTE) { inclusive = true }
+                                        launchSingleTop = true
+                                    }
+                                },
+                                icon = { Icon(Icons.Default.Home, null, Modifier.size(28.dp)) },
+                                label = { Text("Inicio", fontSize = 14.sp) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                                )
                             )
-                        )
-                        NavigationBarItem(
-                            selected = true,
-                            onClick = {},
-                            icon = { Icon(Icons.Default.Settings, null, Modifier.size(28.dp)) },
-                            label = { Text("Ajustes", fontSize = 14.sp, fontWeight = FontWeight.Bold) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.primary,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            NavigationBarItem(
+                                selected = true,
+                                onClick = {},
+                                icon = { Icon(Icons.Default.Settings, null, Modifier.size(28.dp)) },
+                                label = { Text("Ajustes", fontSize = 14.sp, fontWeight = FontWeight.Bold) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                )
                             )
-                        )
-                        NavigationBarItem(
-                            selected = false,
-                            onClick = {
-                                navController.navigate(Rutas.PERFIL) {
-                                    popUpTo(Rutas.ESTUDIANTE) { inclusive = false }
-                                    launchSingleTop = true
-                                }
-                            },
-                            icon = { Icon(Icons.Default.Person, null, Modifier.size(28.dp)) },
-                            label = { Text("Perfil", fontSize = 14.sp) },
-                            colors = NavigationBarItemDefaults.colors(
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                            NavigationBarItem(
+                                selected = false,
+                                onClick = {
+                                    navController.navigate(Rutas.PERFIL) {
+                                        popUpTo(Rutas.ESTUDIANTE) { inclusive = false }
+                                        launchSingleTop = true
+                                    }
+                                },
+                                icon = { Icon(Icons.Default.Person, null, Modifier.size(28.dp)) },
+                                label = { Text("Perfil", fontSize = 14.sp) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                                )
                             )
+                        }
+                    }
+                ) { padding ->
+                    Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+                        AjustesPrincipalScreen(
+                            ajustesRepositorio = ajustesRepositorio,
+                            onIrAMascota = { navController.navigate(Rutas.AJUSTES_MASCOTA) },
+                            onIrAColores = { navController.navigate(Rutas.AJUSTES_COLOR) },
+                            onIrAModoInclusivo = { navController.navigate(Rutas.AJUSTES_INCLUSIVO) }
                         )
                     }
                 }
-            ) { padding ->
-                Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-                    AjustesPrincipalScreen(
-                        ajustesRepositorio = ajustesRepositorio,
-                        onIrAMascota = { navController.navigate(Rutas.AJUSTES_MASCOTA) },
-                        onIrAColores = { navController.navigate(Rutas.AJUSTES_COLOR) },
-                        onIrAModoInclusivo = { navController.navigate(Rutas.AJUSTES_INCLUSIVO) }
-                    )
-                }
+            } else {
+                AjustesPrincipalScreen(
+                    ajustesRepositorio = ajustesRepositorio,
+                    onIrAMascota = { navController.navigate(Rutas.AJUSTES_MASCOTA) },
+                    onIrAColores = { navController.navigate(Rutas.AJUSTES_COLOR) },
+                    onIrAModoInclusivo = { navController.navigate(Rutas.AJUSTES_INCLUSIVO) },
+                    onVolver = { navController.popBackStack() }
+                )
             }
         }
 
