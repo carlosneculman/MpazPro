@@ -301,6 +301,16 @@ fun MateriaScreen(
     val colores = materia.colores(colorPersonalizado)
     val textoBarra = if (colores.principal.luminance() > 0.62f) Color(0xFF1B1E28) else Color.White
     val lecciones = Contenido.lecciones(materia)
+    val completadas = lecciones.count { it.estado == EstadoLeccion.COMPLETADA }
+    val progreso = if (lecciones.isNotEmpty()) completadas.toFloat() / lecciones.size else 0f
+
+    var numeroRecienDesbloqueado by remember(materia) {
+        mutableStateOf(Contenido.obtenerRecienDesbloqueada(materia))
+    }
+
+    LaunchedEffect(Unit) {
+        numeroRecienDesbloqueado = Contenido.obtenerRecienDesbloqueada(materia)
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -324,63 +334,42 @@ fun MateriaScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            items(lecciones) { leccion ->
-                val estaBloqueada = leccion.estado == EstadoLeccion.BLOQUEADA
-
-                Card(
+            item {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = !estaBloqueada) { navLeccion(leccion.numero.toString()) },
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (estaBloqueada) {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
-                        } else {
-                            MaterialTheme.colorScheme.surface
-                        }
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = if (estaBloqueada) 0.dp else 2.dp)
+                        .padding(bottom = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val icon = when (leccion.estado) {
-                            EstadoLeccion.COMPLETADA -> Icons.Default.Check
-                            EstadoLeccion.BLOQUEADA -> Icons.Default.Lock
-                            else -> Icons.Default.PlayArrow
-                        }
-
-                        val iconTint = if (estaBloqueada) Color.Gray else colores.principal
-                        val bgTint = if (estaBloqueada) Color.LightGray.copy(alpha = 0.3f) else colores.principal.copy(alpha = 0.2f)
-
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(bgTint),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(26.dp))
-                        }
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${leccion.numero}. ${leccion.titulo}",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (estaBloqueada) Color.Gray else MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = leccion.descripcion,
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
-                            )
-                        }
-                        if (!estaBloqueada) {
-                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.LightGray, modifier = Modifier.size(28.dp))
-                        }
-                    }
+                    Text(
+                        text = "Materia: ${materia.titulo} · Progreso: $completadas de ${lecciones.size}",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f)
+                    )
+                    LinearProgressIndicator(
+                        progress = { progreso },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(50)),
+                        color = colores.principal,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
                 }
+            }
+
+            items(lecciones, key = { it.numero }) { leccion ->
+                TarjetaLeccionAnimada(
+                    leccion = leccion,
+                    colorPrincipal = colores.principal,
+                    esRecienDesbloqueada = numeroRecienDesbloqueado == leccion.numero,
+                    onAnimacionTerminada = {
+                        Contenido.limpiarRecienDesbloqueada(materia)
+                        numeroRecienDesbloqueado = null
+                    },
+                    onClick = { navLeccion(leccion.numero.toString()) }
+                )
             }
         }
     }

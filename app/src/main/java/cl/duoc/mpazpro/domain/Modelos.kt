@@ -516,9 +516,17 @@ object Contenido {
         )
     )
 
+    private val recienDesbloqueadaPorMateria: MutableMap<Materia, Int> = mutableMapOf()
+
     fun lecciones(materia: Materia): List<Leccion> = mapaLecciones[materia] ?: emptyList()
 
     fun objetivoPorMateria(materia: Materia): ObjetivoAprendizaje? = oasEjemplo[materia]
+
+    fun obtenerRecienDesbloqueada(materia: Materia): Int? = recienDesbloqueadaPorMateria[materia]
+
+    fun limpiarRecienDesbloqueada(materia: Materia) {
+        recienDesbloqueadaPorMateria.remove(materia)
+    }
 
     fun marcarComoCompletada(materia: Materia, numeroLeccion: Int) {
         val lista = mapaLecciones[materia] ?: return
@@ -526,7 +534,9 @@ object Contenido {
         if (index != -1) {
             lista[index] = lista[index].copy(estado = EstadoLeccion.COMPLETADA)
             if (index + 1 < lista.size && lista[index + 1].estado == EstadoLeccion.BLOQUEADA) {
-                lista[index + 1] = lista[index + 1].copy(estado = EstadoLeccion.EN_CURSO)
+                val siguiente = lista[index + 1].copy(estado = EstadoLeccion.EN_CURSO)
+                lista[index + 1] = siguiente
+                recienDesbloqueadaPorMateria[materia] = siguiente.numero
             }
         }
     }
