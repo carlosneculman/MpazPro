@@ -34,6 +34,20 @@ class ValidacionesTest {
     }
 
     @Test
+    fun requerido_rechazaVacioYEspacios() {
+        assertEquals("Campo obligatorio", Validaciones.requerido("", "Campo obligatorio"))
+        assertEquals("Campo obligatorio", Validaciones.requerido("   ", "Campo obligatorio"))
+        assertNull(Validaciones.requerido("contenido", "Campo obligatorio"))
+    }
+
+    @Test
+    fun esRespuestaCorrecta_ignoraMayusculasYEspaciosExternos() {
+        assertTrue(Validaciones.esRespuestaCorrecta("  Santiago ", "santiago"))
+        assertTrue(Validaciones.esRespuestaCorrecta("A", "a"))
+        assertFalse(Validaciones.esRespuestaCorrecta("Valparaíso", "Santiago"))
+    }
+
+    @Test
     fun repetir_debeCoincidir() {
         assertNotNull(Validaciones.repetir("abcdef", ""))
         assertNotNull(Validaciones.repetir("abcdef", "abcdeg"))
