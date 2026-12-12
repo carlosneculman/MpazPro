@@ -1,19 +1,23 @@
 package cl.duoc.mpazpro.ui.ajustes
 
 import android.content.Context
-import android.content.SharedPreferences
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import cl.duoc.mpazpro.data.local.AjustesEntity
+import cl.duoc.mpazpro.data.local.AppDatabase
 import cl.duoc.mpazpro.domain.Materia
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-
-private const val PREFS_AJUSTES_NAME = "mpazpro_ajustes_v2"
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 
 fun String.capitalizarNombre(): String {
     val limpio = trim().ifBlank { "Bruno" }
@@ -214,7 +218,6 @@ data class AjustesEstado(
     val colorMatematicas: Int? = null,
     val colorHistoria: Int? = null,
     val colorCiencias: Int? = null,
-    // Nuevas funciones de accesibilidad avanzada
     val audioAlIngresar: Boolean = false,
     val tocaYEscucha: Boolean = false,
     val vozEstiloLoquendo: Boolean = true,
@@ -271,99 +274,36 @@ data class AjustesEstado(
 }
 
 fun leerEstadoAjustesSnapshot(context: Context): AjustesEstado {
-    val prefs = context.applicationContext.getSharedPreferences(PREFS_AJUSTES_NAME, Context.MODE_PRIVATE)
-    return cargarAjustesDesdePrefs(prefs)
-}
-
-private fun cargarEstiloSeguro(valor: String?): EstiloTraje = when (valor) {
-    "HUASO", EstiloTraje.MASCULINO.name -> EstiloTraje.MASCULINO
-    "CHINA_HUASA", EstiloTraje.FEMENINO.name -> EstiloTraje.FEMENINO
-    else -> EstiloTraje.MASCULINO
-}
-
-private fun leerColorOpcional(prefs: SharedPreferences, key: String): Int? {
-    val valor = prefs.getInt(key, 0)
-    return if (valor == 0) null else valor
-}
-
-private fun cargarAjustesDesdePrefs(prefs: SharedPreferences): AjustesEstado {
-    return AjustesEstado(
-        mascota = runCatching {
-            MascotaTipo.valueOf(prefs.getString("mascota", MascotaTipo.CUY.name)!!)
-        }.getOrDefault(MascotaTipo.CUY),
-        nombreMascota = (prefs.getString("nombre_mascota", "Bruno") ?: "Bruno").capitalizarNombre(),
-        fiestaSeleccionada = runCatching {
-            FiestaChile.valueOf(prefs.getString("fiesta_chile", FiestaChile.FIESTAS_PATRIAS.name)!!)
-        }.getOrDefault(FiestaChile.FIESTAS_PATRIAS),
-        estiloTraje = cargarEstiloSeguro(prefs.getString("estilo_traje", EstiloTraje.MASCULINO.name)),
-        vestirSoloEnFiesta = prefs.getBoolean("solo_en_fiesta", true),
-        gorroPuesto = prefs.getBoolean("pieza_gorro", true),
-        poleraPuesta = prefs.getBoolean("pieza_polera", true),
-        zapatosPuestos = prefs.getBoolean("pieza_zapatos", true),
-        lecturaVozAlta = prefs.getBoolean("lectura_voz_alta", true),
-        comandosVoz = prefs.getBoolean("comandos_voz", true),
-        recordatorioEstudio = prefs.getBoolean("recordatorio_estudio", false),
-        escalaTexto = prefs.getFloat("escala_texto", 1.0f),
-        tema = runCatching {
-            TemaPantalla.valueOf(prefs.getString("tema_pantalla", TemaPantalla.NORMAL.name)!!)
-        }.getOrDefault(TemaPantalla.NORMAL),
-        filtroColor = runCatching {
-            FiltroColor.valueOf(prefs.getString("filtro_color", FiltroColor.SIN_FILTRO.name)!!)
-        }.getOrDefault(FiltroColor.SIN_FILTRO),
-        subtitulosYSenas = prefs.getBoolean("subtitulos_senas", true),
-        avisosVibracionYLuz = prefs.getBoolean("vibracion_luz", true),
-        colorFondoPersonalizado = leerColorOpcional(prefs, "color_fondo_custom"),
-        colorLenguaje = leerColorOpcional(prefs, "color_materia_lenguaje"),
-        colorMatematicas = leerColorOpcional(prefs, "color_materia_matematicas"),
-        colorHistoria = leerColorOpcional(prefs, "color_materia_historia"),
-        colorCiencias = leerColorOpcional(prefs, "color_materia_ciencias"),
-        audioAlIngresar = prefs.getBoolean("audio_al_ingresar", false),
-        tocaYEscucha = prefs.getBoolean("toca_y_escucha", false),
-        vozEstiloLoquendo = prefs.getBoolean("voz_loquendo", true),
-        filtroMiopia = prefs.getBoolean("filtro_miopia", false),
-        filtroAutismo = prefs.getBoolean("filtro_autismo", false)
-    )
+    val dao = AppDatabase.getInstance(context).ajustesDao()
+    return runBlocking {
+        dao.obtenerAjustes()?.toEstado() ?: AjustesEstado()
+    }
 }
 
 class AjustesRepositorio(context: Context) {
 
-    private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_AJUSTES_NAME, Context.MODE_PRIVATE)
+    private val dao = AppDatabase.getInstance(context).ajustesDao()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val _estado = MutableStateFlow(cargarAjustesDesdePrefs(prefs))
+    private val _estado = MutableStateFlow(leerEstadoAjustesSnapshot(context))
     val estado: StateFlow<AjustesEstado> = _estado.asStateFlow()
+
+    init {
+        scope.launch {
+            dao.observarAjustes().collect { entidad ->
+                if (entidad != null) {
+                    _estado.value = entidad.toEstado()
+                }
+            }
+        }
+    }
 
     private fun actualizar(bloque: (AjustesEstado) -> AjustesEstado) {
         val nuevo = bloque(_estado.value)
         _estado.value = nuevo
-        prefs.edit()
-            .putString(KEY_MASCOTA, nuevo.mascota.name)
-            .putString(KEY_NOMBRE_MASCOTA, nuevo.nombreMascota.capitalizarNombre())
-            .putString(KEY_FIESTA, nuevo.fiestaSeleccionada.name)
-            .putString(KEY_ESTILO_TRAJE, nuevo.estiloTraje.name)
-            .putBoolean(KEY_SOLO_EN_FIESTA, nuevo.vestirSoloEnFiesta)
-            .putBoolean(KEY_GORRO, nuevo.gorroPuesto)
-            .putBoolean(KEY_POLERA, nuevo.poleraPuesta)
-            .putBoolean(KEY_ZAPATOS, nuevo.zapatosPuestos)
-            .putBoolean(KEY_TTS, nuevo.lecturaVozAlta)
-            .putBoolean(KEY_VOZ, nuevo.comandosVoz)
-            .putBoolean(KEY_RECORDATORIO, nuevo.recordatorioEstudio)
-            .putFloat(KEY_ESCALA_TEXTO, nuevo.escalaTexto)
-            .putString(KEY_TEMA, nuevo.tema.name)
-            .putString(KEY_FILTRO_COLOR, nuevo.filtroColor.name)
-            .putBoolean(KEY_SUBTITULOS, nuevo.subtitulosYSenas)
-            .putBoolean(KEY_VIBRACION_LUZ, nuevo.avisosVibracionYLuz)
-            .putInt(KEY_COLOR_FONDO, nuevo.colorFondoPersonalizado ?: 0)
-            .putInt(KEY_COLOR_LENGUAJE, nuevo.colorLenguaje ?: 0)
-            .putInt(KEY_COLOR_MATEMATICAS, nuevo.colorMatematicas ?: 0)
-            .putInt(KEY_COLOR_HISTORIA, nuevo.colorHistoria ?: 0)
-            .putInt(KEY_COLOR_CIENCIAS, nuevo.colorCiencias ?: 0)
-            .putBoolean(KEY_AUDIO_INGRESAR, nuevo.audioAlIngresar)
-            .putBoolean(KEY_TOCA_ESCUCHA, nuevo.tocaYEscucha)
-            .putBoolean(KEY_VOZ_LOQUENDO, nuevo.vozEstiloLoquendo)
-            .putBoolean(KEY_FILTRO_MIOPIA, nuevo.filtroMiopia)
-            .putBoolean(KEY_FILTRO_AUTISMO, nuevo.filtroAutismo)
-            .apply()
+        scope.launch {
+            dao.guardarAjustes(AjustesEntity.fromEstado(nuevo))
+        }
     }
 
     fun guardarMascota(tipo: MascotaTipo, nombre: String) = actualizar {
@@ -386,7 +326,6 @@ class AjustesRepositorio(context: Context) {
     fun setSubtitulosYSenas(activo: Boolean) = actualizar { it.copy(subtitulosYSenas = activo) }
     fun setAvisosVibracionYLuz(activo: Boolean) = actualizar { it.copy(avisosVibracionYLuz = activo) }
 
-    // Nuevos setters de accesibilidad avanzada
     fun setAudioAlIngresar(activo: Boolean) = actualizar { it.copy(audioAlIngresar = activo) }
     fun setTocaYEscucha(activo: Boolean) = actualizar { it.copy(tocaYEscucha = activo) }
     fun setVozEstiloLoquendo(activo: Boolean) = actualizar { it.copy(vozEstiloLoquendo = activo) }
@@ -426,39 +365,9 @@ class AjustesRepositorio(context: Context) {
             colorCiencias = null
         )
     }
-
-    private companion object {
-        const val KEY_MASCOTA = "mascota"
-        const val KEY_NOMBRE_MASCOTA = "nombre_mascota"
-        const val KEY_FIESTA = "fiesta_chile"
-        const val KEY_ESTILO_TRAJE = "estilo_traje"
-        const val KEY_SOLO_EN_FIESTA = "solo_en_fiesta"
-        const val KEY_GORRO = "pieza_gorro"
-        const val KEY_POLERA = "pieza_polera"
-        const val KEY_ZAPATOS = "pieza_zapatos"
-        const val KEY_TTS = "lectura_voz_alta"
-        const val KEY_VOZ = "comandos_voz"
-        const val KEY_RECORDATORIO = "recordatorio_estudio"
-        const val KEY_ESCALA_TEXTO = "escala_texto"
-        const val KEY_TEMA = "tema_pantalla"
-        const val KEY_FILTRO_COLOR = "filtro_color"
-        const val KEY_SUBTITULOS = "subtitulos_senas"
-        const val KEY_VIBRACION_LUZ = "vibracion_luz"
-        const val KEY_COLOR_FONDO = "color_fondo_custom"
-        const val KEY_COLOR_LENGUAJE = "color_materia_lenguaje"
-        const val KEY_COLOR_MATEMATICAS = "color_materia_matematicas"
-        const val KEY_COLOR_HISTORIA = "color_materia_historia"
-        const val KEY_COLOR_CIENCIAS = "color_materia_ciencias"
-        const val KEY_AUDIO_INGRESAR = "audio_al_ingresar"
-        const val KEY_TOCA_ESCUCHA = "toca_y_escucha"
-        const val KEY_VOZ_LOQUENDO = "voz_loquendo"
-        const val KEY_FILTRO_MIOPIA = "filtro_miopia"
-        const val KEY_FILTRO_AUTISMO = "filtro_autismo"
-    }
 }
 
 fun generarColorSchemeInclusivo(estado: AjustesEstado): ColorScheme {
-    // 1. Filtros de daltonismo y monocromático
     when (estado.filtroColor) {
         FiltroColor.GRISES -> {
             return if (estado.tema == TemaPantalla.OSCURO || estado.tema == TemaPantalla.CONTRASTE) {
@@ -520,15 +429,14 @@ fun generarColorSchemeInclusivo(estado: AjustesEstado): ColorScheme {
         FiltroColor.SIN_FILTRO -> Unit
     }
 
-    // 2. Filtro para Autismo (TEA): paleta suave y relajante de baja estimulación visual
     if (estado.filtroAutismo) {
         return lightColorScheme(
-            primary = Color(0xFF4A7C7E),        // Verde azulado suave
+            primary = Color(0xFF4A7C7E),
             onPrimary = Color.White,
-            secondary = Color(0xFF8FB3AD),      // Menta pastel apagado
+            secondary = Color(0xFF8FB3AD),
             onSecondary = Color(0xFF1F2E2E),
-            background = Color(0xFFF2F6F4),     // Gris-salvia muy claro y descansado
-            onBackground = Color(0xFF283635),   // Carbón suave (evita contraste agresivo)
+            background = Color(0xFFF2F6F4),
+            onBackground = Color(0xFF283635),
             surface = Color(0xFFFAFDFC),
             onSurface = Color(0xFF283635),
             surfaceVariant = Color(0xFFE3ECE9),
@@ -536,7 +444,6 @@ fun generarColorSchemeInclusivo(estado: AjustesEstado): ColorScheme {
         )
     }
 
-    // 3. Color de fondo personalizado
     if (estado.tema == TemaPantalla.NORMAL && estado.colorFondoPersonalizado != null) {
         val fondoCustom = Color(estado.colorFondoPersonalizado)
         val textoSobreFondo = if (fondoCustom.luminance() > 0.45f) Color(0xFF1B1E28) else Color.White
@@ -554,7 +461,6 @@ fun generarColorSchemeInclusivo(estado: AjustesEstado): ColorScheme {
         )
     }
 
-    // 4. Temas estándar
     return when (estado.tema) {
         TemaPantalla.NORMAL -> lightColorScheme(
             primary = Color(0xFF2554D7),

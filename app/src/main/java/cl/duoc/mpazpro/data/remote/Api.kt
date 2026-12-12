@@ -34,7 +34,7 @@ interface ApiService {
 }
 
 object RetrofitClient {
-    private const val BASE_URL = "http://44.218.174.107:3000/"
+    private const val BASE_URL = "http://54.234.154.115:3000/"
 
     private val logging = HttpLoggingInterceptor().apply {
         level = HttpLoggingInterceptor.Level.BODY
