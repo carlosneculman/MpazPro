@@ -8,6 +8,7 @@ import cl.duoc.mpazpro.data.remote.RegistroRequest
 import cl.duoc.mpazpro.data.remote.RetrofitClient
 import cl.duoc.mpazpro.domain.RolUsuario
 import cl.duoc.mpazpro.domain.Usuario
+import cl.duoc.mpazpro.ui.ajustes.AjustesRepositorio
 import com.google.gson.JsonParseException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,8 +20,17 @@ import java.io.IOException
 class UsuarioRepositorio(private val context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences("mpazpro_usuarios", Context.MODE_PRIVATE)
+    private val ajustesRepo: AjustesRepositorio by lazy {
+        AjustesRepositorio.getInstance(context.applicationContext)
+    }
     private val _usuario = MutableStateFlow(cargarSesion())
     val usuario: StateFlow<Usuario?> = _usuario.asStateFlow()
+
+    init {
+        _usuario.value?.id?.toIntOrNull()?.let { id ->
+            ajustesRepo.sincronizarConUsuario(id)
+        }
+    }
 
     suspend fun iniciarSesion(correo: String, clave: String): Boolean {
         val emailLimpio = normalizar(correo)
@@ -40,6 +50,7 @@ class UsuarioRepositorio(private val context: Context) {
                     .putString(CORREO, emailLimpio)
                     .apply()
                 _usuario.value = cargarSesion()
+                cuentaPrueba.first.toIntOrNull()?.let { ajustesRepo.sincronizarConUsuario(it) }
                 return true
             }
         }
@@ -55,6 +66,7 @@ class UsuarioRepositorio(private val context: Context) {
                     .putString(CORREO, emailLimpio)
                     .apply()
                 _usuario.value = cargarSesion()
+                ajustesRepo.sincronizarConUsuario(b.usuario.id_user)
                 true
             } else false
         } catch (e: IOException) {
@@ -112,6 +124,7 @@ class UsuarioRepositorio(private val context: Context) {
         editor.apply()
 
         limpiarArchivosFotosLocales()
+        ajustesRepo.cerrarSesionUsuario()
         _usuario.value = null
     }
 

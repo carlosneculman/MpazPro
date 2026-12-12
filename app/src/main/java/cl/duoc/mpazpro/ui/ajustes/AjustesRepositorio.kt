@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import cl.duoc.mpazpro.data.local.AjustesEntity
 import cl.duoc.mpazpro.data.local.AppDatabase
+import cl.duoc.mpazpro.data.remote.RetrofitClient
 import cl.duoc.mpazpro.domain.Materia
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -280,13 +281,17 @@ fun leerEstadoAjustesSnapshot(context: Context): AjustesEstado {
     }
 }
 
-class AjustesRepositorio(context: Context) {
+class AjustesRepositorio private constructor(context: Context) {
 
-    private val dao = AppDatabase.getInstance(context).ajustesDao()
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences("mpaz_ajustes_prefs", Context.MODE_PRIVATE)
+    private val dao = AppDatabase.getInstance(appContext).ajustesDao()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val _estado = MutableStateFlow(leerEstadoAjustesSnapshot(context))
+    private val _estado = MutableStateFlow(leerEstadoAjustesSnapshot(appContext))
     val estado: StateFlow<AjustesEstado> = _estado.asStateFlow()
+
+    private var idUserActivo: Int? = prefs.getInt("id_user_activo", -1).takeIf { it != -1 }
 
     init {
         scope.launch {
@@ -296,13 +301,47 @@ class AjustesRepositorio(context: Context) {
                 }
             }
         }
+        idUserActivo?.let { sincronizarConUsuario(it) }
+    }
+
+    fun sincronizarConUsuario(idUser: Int) {
+        idUserActivo = idUser
+        prefs.edit().putInt("id_user_activo", idUser).apply()
+        scope.launch {
+            runCatching {
+                val resp = RetrofitClient.api.obtenerAjustes(idUser)
+                if (resp.isSuccessful && resp.body() != null) {
+                    val remoto = resp.body()!!
+                    _estado.value = remoto
+                    dao.guardarAjustes(AjustesEntity.fromEstado(remoto))
+                } else if (resp.code() == 404) {
+                    RetrofitClient.api.guardarAjustes(idUser, _estado.value)
+                }
+            }
+        }
+    }
+
+    fun cerrarSesionUsuario() {
+        idUserActivo = null
+        prefs.edit().remove("id_user_activo").apply()
+        val defecto = AjustesEstado()
+        _estado.value = defecto
+        scope.launch {
+            dao.guardarAjustes(AjustesEntity.fromEstado(defecto))
+        }
     }
 
     private fun actualizar(bloque: (AjustesEstado) -> AjustesEstado) {
         val nuevo = bloque(_estado.value)
         _estado.value = nuevo
+        val userId = idUserActivo
         scope.launch {
             dao.guardarAjustes(AjustesEntity.fromEstado(nuevo))
+            if (userId != null) {
+                runCatching {
+                    RetrofitClient.api.guardarAjustes(userId, nuevo)
+                }
+            }
         }
     }
 
@@ -364,6 +403,17 @@ class AjustesRepositorio(context: Context) {
             colorHistoria = null,
             colorCiencias = null
         )
+    }
+
+    companion object {
+        @Volatile
+        private var INSTANCE: AjustesRepositorio? = null
+
+        fun getInstance(context: Context): AjustesRepositorio {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: AjustesRepositorio(context.applicationContext).also { INSTANCE = it }
+            }
+        }
     }
 }
 

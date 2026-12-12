@@ -9,9 +9,11 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import java.util.concurrent.TimeUnit
 import kotlin.jvm.java
+import cl.duoc.mpazpro.ui.ajustes.AjustesEstado
 
 interface ApiService {
     @POST("api/auth/login")
@@ -31,6 +33,15 @@ interface ApiService {
 
     @GET("api/user-img/{id_user}")
     suspend fun obtenerFotoPerfil(@Path("id_user") idUser: Int): Response<UserImgResponse>
+
+    @GET("api/usuarios/{id_user}/ajustes")
+    suspend fun obtenerAjustes(@Path("id_user") idUser: Int): Response<AjustesEstado>
+
+    @PUT("api/usuarios/{id_user}/ajustes")
+    suspend fun guardarAjustes(
+        @Path("id_user") idUser: Int,
+        @Body ajustes: AjustesEstado
+    ): Response<AjustesEstado>
 }
 
 object RetrofitClient {

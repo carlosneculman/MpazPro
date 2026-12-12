@@ -37,9 +37,10 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(ColorAndroid.TRANSPARENT, ColorAndroid.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(ColorAndroid.TRANSPARENT, ColorAndroid.TRANSPARENT)
         )
-        val repositorio = (application as MpazApplication).repositorio
+        val app = application as MpazApplication
+        val repositorio = app.repositorio
         setContent {
-            val ajustesRepositorio = remember { AjustesRepositorio(applicationContext) }
+            val ajustesRepositorio = app.ajustesRepositorio
             val estadoAjustes by ajustesRepositorio.estado.collectAsState()
             val densidadActual = LocalDensity.current
             val lectorAccesible = remember { LectorAccesible(applicationContext) }
@@ -47,8 +48,6 @@ class MainActivity : ComponentActivity() {
             DisposableEffect(Unit) {
                 onDispose { lectorAccesible.liberar() }
             }
-
-            // Saludo automático al ingresar a la app si está activado
             LaunchedEffect(Unit) {
                 if (estadoAjustes.audioAlIngresar) {
                     lectorAccesible.hablar(
