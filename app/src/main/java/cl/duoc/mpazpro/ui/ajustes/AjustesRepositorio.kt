@@ -189,7 +189,7 @@ enum class FiltroColor(val titulo: String) {
     SIN_FILTRO("Sin filtro"),
     ROJO_VERDE("Rojo-verde"),
     AZUL_AMARILLO("Azul-amarillo"),
-    GRISES("Grises")
+    GRISES("Monocromático (Grises)")
 }
 
 data class AjustesEstado(
@@ -213,23 +213,44 @@ data class AjustesEstado(
     val colorLenguaje: Int? = null,
     val colorMatematicas: Int? = null,
     val colorHistoria: Int? = null,
-    val colorCiencias: Int? = null
+    val colorCiencias: Int? = null,
+    // Nuevas funciones de accesibilidad avanzada
+    val audioAlIngresar: Boolean = false,
+    val tocaYEscucha: Boolean = false,
+    val vozEstiloLoquendo: Boolean = true,
+    val filtroMiopia: Boolean = false,
+    val filtroAutismo: Boolean = false
 ) {
     val nombreMascotaFormateado: String
         get() = nombreMascota.capitalizarNombre()
 
     val descripcionMascota: String
-        get() = "$nombreMascotaFormateado${mascota.articulo}"
+        get() = "$nombreMascotaFormateado ${mascota.articulo}"
+
+    val escalaTextoEfectiva: Float
+        get() = if (filtroMiopia) (escalaTexto + 0.18f).coerceAtMost(1.50f) else escalaTexto
 
     val etiquetaTamanoLetra: String
         get() = when {
-            escalaTexto < 0.95f -> "Letra chica"
-            escalaTexto > 1.12f -> "Letra grande"
+            escalaTextoEfectiva < 0.95f -> "Letra chica"
+            escalaTextoEfectiva > 1.12f -> "Letra grande"
             else -> "Letra mediana"
         }
 
     val resumenModoInclusivo: String
-        get() = "$etiquetaTamanoLetra · Tema ${tema.titulo.lowercase()}"
+        get() {
+            val extras = buildList {
+                if (tocaYEscucha) add("Toca y escucha")
+                if (filtroAutismo) add("Autismo")
+                if (filtroMiopia) add("Miopía")
+                if (filtroColor != FiltroColor.SIN_FILTRO) add(filtroColor.titulo)
+            }
+            return if (extras.isEmpty()) {
+                "$etiquetaTamanoLetra · Tema ${tema.titulo.lowercase()}"
+            } else {
+                extras.joinToString(" · ")
+            }
+        }
 
     val tieneColoresPersonalizados: Boolean
         get() = colorFondoPersonalizado != null ||
@@ -295,7 +316,12 @@ private fun cargarAjustesDesdePrefs(prefs: SharedPreferences): AjustesEstado {
         colorLenguaje = leerColorOpcional(prefs, "color_materia_lenguaje"),
         colorMatematicas = leerColorOpcional(prefs, "color_materia_matematicas"),
         colorHistoria = leerColorOpcional(prefs, "color_materia_historia"),
-        colorCiencias = leerColorOpcional(prefs, "color_materia_ciencias")
+        colorCiencias = leerColorOpcional(prefs, "color_materia_ciencias"),
+        audioAlIngresar = prefs.getBoolean("audio_al_ingresar", false),
+        tocaYEscucha = prefs.getBoolean("toca_y_escucha", false),
+        vozEstiloLoquendo = prefs.getBoolean("voz_loquendo", true),
+        filtroMiopia = prefs.getBoolean("filtro_miopia", false),
+        filtroAutismo = prefs.getBoolean("filtro_autismo", false)
     )
 }
 
@@ -332,6 +358,11 @@ class AjustesRepositorio(context: Context) {
             .putInt(KEY_COLOR_MATEMATICAS, nuevo.colorMatematicas ?: 0)
             .putInt(KEY_COLOR_HISTORIA, nuevo.colorHistoria ?: 0)
             .putInt(KEY_COLOR_CIENCIAS, nuevo.colorCiencias ?: 0)
+            .putBoolean(KEY_AUDIO_INGRESAR, nuevo.audioAlIngresar)
+            .putBoolean(KEY_TOCA_ESCUCHA, nuevo.tocaYEscucha)
+            .putBoolean(KEY_VOZ_LOQUENDO, nuevo.vozEstiloLoquendo)
+            .putBoolean(KEY_FILTRO_MIOPIA, nuevo.filtroMiopia)
+            .putBoolean(KEY_FILTRO_AUTISMO, nuevo.filtroAutismo)
             .apply()
     }
 
@@ -349,25 +380,30 @@ class AjustesRepositorio(context: Context) {
     fun setRecordatorioEstudio(activo: Boolean) = actualizar { it.copy(recordatorioEstudio = activo) }
     fun setEscalaTexto(escala: Float) = actualizar { it.copy(escalaTexto = escala.coerceIn(0.85f, 1.35f)) }
     fun elegirTema(tema: TemaPantalla) = actualizar {
-        it.copy(tema = tema, colorFondoPersonalizado = null)
+        it.copy(tema = tema, colorFondoPersonalizado = null, filtroAutismo = false)
     }
     fun elegirFiltroColor(filtro: FiltroColor) = actualizar { it.copy(filtroColor = filtro) }
     fun setSubtitulosYSenas(activo: Boolean) = actualizar { it.copy(subtitulosYSenas = activo) }
     fun setAvisosVibracionYLuz(activo: Boolean) = actualizar { it.copy(avisosVibracionYLuz = activo) }
-    fun aplicarAtajoLetrasChicas() = actualizar { it.copy(escalaTexto = 1.30f) }
-    fun aplicarAtajoMolestaLuz() = actualizar {
-        it.copy(tema = TemaPantalla.OSCURO, colorFondoPersonalizado = null)
-    }
-    fun aplicarAtajoConfundoColores() = actualizar { it.copy(filtroColor = FiltroColor.ROJO_VERDE) }
-    fun aplicarAtajoPrefieroEscuchar() = actualizar {
-        it.copy(lecturaVozAlta = true, comandosVoz = true, subtitulosYSenas = true)
+
+    // Nuevos setters de accesibilidad avanzada
+    fun setAudioAlIngresar(activo: Boolean) = actualizar { it.copy(audioAlIngresar = activo) }
+    fun setTocaYEscucha(activo: Boolean) = actualizar { it.copy(tocaYEscucha = activo) }
+    fun setVozEstiloLoquendo(activo: Boolean) = actualizar { it.copy(vozEstiloLoquendo = activo) }
+    fun setFiltroMiopia(activo: Boolean) = actualizar { it.copy(filtroMiopia = activo) }
+    fun setFiltroAutismo(activo: Boolean) = actualizar {
+        it.copy(
+            filtroAutismo = activo,
+            filtroColor = if (activo) FiltroColor.SIN_FILTRO else it.filtroColor
+        )
     }
 
     fun guardarColorFondo(color: Color?) = actualizar {
         it.copy(
             colorFondoPersonalizado = color?.toArgb(),
             tema = if (color != null) TemaPantalla.NORMAL else it.tema,
-            filtroColor = if (color != null) FiltroColor.SIN_FILTRO else it.filtroColor
+            filtroColor = if (color != null) FiltroColor.SIN_FILTRO else it.filtroColor,
+            filtroAutismo = if (color != null) false else it.filtroAutismo
         )
     }
 
@@ -413,10 +449,16 @@ class AjustesRepositorio(context: Context) {
         const val KEY_COLOR_MATEMATICAS = "color_materia_matematicas"
         const val KEY_COLOR_HISTORIA = "color_materia_historia"
         const val KEY_COLOR_CIENCIAS = "color_materia_ciencias"
+        const val KEY_AUDIO_INGRESAR = "audio_al_ingresar"
+        const val KEY_TOCA_ESCUCHA = "toca_y_escucha"
+        const val KEY_VOZ_LOQUENDO = "voz_loquendo"
+        const val KEY_FILTRO_MIOPIA = "filtro_miopia"
+        const val KEY_FILTRO_AUTISMO = "filtro_autismo"
     }
 }
 
 fun generarColorSchemeInclusivo(estado: AjustesEstado): ColorScheme {
+    // 1. Filtros de daltonismo y monocromático
     when (estado.filtroColor) {
         FiltroColor.GRISES -> {
             return if (estado.tema == TemaPantalla.OSCURO || estado.tema == TemaPantalla.CONTRASTE) {
@@ -478,6 +520,23 @@ fun generarColorSchemeInclusivo(estado: AjustesEstado): ColorScheme {
         FiltroColor.SIN_FILTRO -> Unit
     }
 
+    // 2. Filtro para Autismo (TEA): paleta suave y relajante de baja estimulación visual
+    if (estado.filtroAutismo) {
+        return lightColorScheme(
+            primary = Color(0xFF4A7C7E),        // Verde azulado suave
+            onPrimary = Color.White,
+            secondary = Color(0xFF8FB3AD),      // Menta pastel apagado
+            onSecondary = Color(0xFF1F2E2E),
+            background = Color(0xFFF2F6F4),     // Gris-salvia muy claro y descansado
+            onBackground = Color(0xFF283635),   // Carbón suave (evita contraste agresivo)
+            surface = Color(0xFFFAFDFC),
+            onSurface = Color(0xFF283635),
+            surfaceVariant = Color(0xFFE3ECE9),
+            onSurfaceVariant = Color(0xFF3E4E4D)
+        )
+    }
+
+    // 3. Color de fondo personalizado
     if (estado.tema == TemaPantalla.NORMAL && estado.colorFondoPersonalizado != null) {
         val fondoCustom = Color(estado.colorFondoPersonalizado)
         val textoSobreFondo = if (fondoCustom.luminance() > 0.45f) Color(0xFF1B1E28) else Color.White
@@ -495,6 +554,7 @@ fun generarColorSchemeInclusivo(estado: AjustesEstado): ColorScheme {
         )
     }
 
+    // 4. Temas estándar
     return when (estado.tema) {
         TemaPantalla.NORMAL -> lightColorScheme(
             primary = Color(0xFF2554D7),

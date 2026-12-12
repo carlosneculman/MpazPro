@@ -2,8 +2,11 @@ package cl.duoc.mpazpro.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,7 +30,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import cl.duoc.mpazpro.data.PokemonRepository
+import cl.duoc.mpazpro.data.remote.MedallaDto
+import cl.duoc.mpazpro.data.remote.RetrofitClient
 import cl.duoc.mpazpro.domain.*
+import cl.duoc.mpazpro.model.Pokemon
+import cl.duoc.mpazpro.nativo.LocalFiltroMiopia
+import cl.duoc.mpazpro.nativo.LocalLectorAccesible
+import cl.duoc.mpazpro.nativo.LocalTocaYEscucha
+import cl.duoc.mpazpro.nativo.LocalVozLoquendo
 import cl.duoc.mpazpro.nativo.rememberReproductorAudio
 import cl.duoc.mpazpro.ui.ajustes.AjustesEstado
 import cl.duoc.mpazpro.ui.ajustes.MascotaChibiAvatar
@@ -39,10 +49,8 @@ import cl.duoc.mpazpro.ui.components.*
 import cl.duoc.mpazpro.ui.theme.*
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
-import cl.duoc.mpazpro.data.remote.MedallaDto
-import cl.duoc.mpazpro.data.remote.RetrofitClient
-import cl.duoc.mpazpro.model.Pokemon
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun InicioScreen(
     navM: (Materia) -> Unit,
@@ -58,6 +66,11 @@ fun InicioScreen(
     }
     val tipoMascota = MascotaTipo.porEmoji(mascotaEmoji) ?: estadoActual.mascota
     val nombreVisible = mascotaNombre.capitalizarNombre()
+
+    val lector = LocalLectorAccesible.current
+    val tocaYEscucha = LocalTocaYEscucha.current
+    val vozLoquendo = LocalVozLoquendo.current
+    val filtroMiopia = LocalFiltroMiopia.current
 
     val frasesMascota = remember {
         listOf("¡Vamos!", "¡Tú puedes!", "¡A jugar!", "¡Genial!")
@@ -169,6 +182,12 @@ fun InicioScreen(
                         .clip(RoundedCornerShape(14.dp))
                         .clickable {
                             indiceFrase = (indiceFrase + 1) % frasesMascota.size
+                            if (tocaYEscucha) {
+                                lector?.hablar(
+                                    "$nombreVisible dice: ${frasesMascota[indiceFrase]}",
+                                    vozLoquendo
+                                )
+                            }
                         }
                         .padding(horizontal = 4.dp, vertical = 2.dp)
                 ) {
@@ -217,7 +236,34 @@ fun InicioScreen(
                             .aspectRatio(0.95f)
                             .clip(RoundedCornerShape(24.dp))
                             .background(c.principal)
-                            .clickable { navM(m) }
+                            .then(
+                                if (filtroMiopia) {
+                                    Modifier.border(
+                                        3.dp,
+                                        MaterialTheme.colorScheme.onBackground,
+                                        RoundedCornerShape(24.dp)
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .combinedClickable(
+                                onClick = {
+                                    if (tocaYEscucha) {
+                                        lector?.hablar(
+                                            "Materia ${m.titulo}, $pct por ciento completado. Toca dos veces para entrar.",
+                                            vozLoquendo
+                                        )
+                                    } else {
+                                        navM(m)
+                                    }
+                                },
+                                onDoubleClick = { navM(m) },
+                                onLongClick = {
+                                    lector?.hablar("Abriendo ${m.titulo}", vozLoquendo)
+                                    navM(m)
+                                }
+                            )
                             .padding(16.dp)
                     ) {
                         Column(Modifier.fillMaxSize()) {
@@ -340,7 +386,7 @@ fun MateriaScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun LeccionScreen(
     materia: Materia,
@@ -355,6 +401,11 @@ fun LeccionScreen(
     val textoBarra = if (colores.principal.luminance() > 0.62f) Color(0xFF1B1E28) else Color.White
     val lecciones = Contenido.lecciones(materia)
     val leccion = lecciones.find { it.numero.toString() == idLeccion }
+
+    val lector = LocalLectorAccesible.current
+    val tocaYEscucha = LocalTocaYEscucha.current
+    val vozLoquendo = LocalVozLoquendo.current
+    val filtroMiopia = LocalFiltroMiopia.current
 
     var respuestaSeleccionada by rememberSaveable(idLeccion) { mutableStateOf<Int?>(null) }
     var mostrarFeedback by rememberSaveable(idLeccion) { mutableStateOf(false) }
@@ -434,10 +485,27 @@ fun LeccionScreen(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Card(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .combinedClickable(
+                            onClick = {
+                                if (tocaYEscucha) {
+                                    lector?.hablar(
+                                        "Texto de la lección ${leccion.titulo}. Mantén presionado para escuchar el texto completo.",
+                                        vozLoquendo
+                                    )
+                                }
+                            },
+                            onLongClick = {
+                                lector?.hablar(leccion.contenido, vozLoquendo)
+                            }
+                        ),
                     shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = colores.principal.copy(alpha = 0.10f)),
-                    border = BorderStroke(1.5.dp, colores.principal.copy(alpha = 0.35f))
+                    border = BorderStroke(
+                        if (filtroMiopia) 3.dp else 1.5.dp,
+                        colores.principal.copy(alpha = if (filtroMiopia) 0.9f else 0.35f)
+                    )
                 ) {
                     Column(
                         modifier = Modifier

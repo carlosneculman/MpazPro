@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cl.duoc.mpazpro.nativo.LocalLectorAccesible
 
 @Composable
 fun AjustesPrincipalScreen(
@@ -36,6 +37,7 @@ fun AjustesPrincipalScreen(
 ) {
     val estado by ajustesRepositorio.estado.collectAsState()
     val haptic = LocalHapticFeedback.current
+    val lector = LocalLectorAccesible.current
 
     fun vibrarSiActivo() {
         if (estado.avisosVibracionYLuz) {
@@ -58,7 +60,6 @@ fun AjustesPrincipalScreen(
             color = MaterialTheme.colorScheme.onBackground
         )
 
-        // Módulo 1: Mi mascota
         TarjetaModuloAjuste(
             icono = {
                 Box(
@@ -83,11 +84,13 @@ fun AjustesPrincipalScreen(
             subtitulo = "${estado.descripcionMascota} · ${estado.fiestaSeleccionada.titulo}",
             onClick = {
                 vibrarSiActivo()
+                if (estado.tocaYEscucha) {
+                    lector?.hablar("Abriendo Mi mascota", estado.vozEstiloLoquendo)
+                }
                 onIrAMascota()
             }
         )
 
-        // Módulo 2: Personalización de color
         TarjetaModuloAjuste(
             icono = {
                 Box(
@@ -107,17 +110,19 @@ fun AjustesPrincipalScreen(
             },
             titulo = "Personalización de color",
             subtitulo = if (estado.tieneColoresPersonalizados) {
-                "Colores personalizados activos"
+                "Colores personalizados activos · Fondo y materias"
             } else {
                 "Elige colores de fondo y materias"
             },
             onClick = {
                 vibrarSiActivo()
+                if (estado.tocaYEscucha) {
+                    lector?.hablar("Abriendo Personalización de color", estado.vozEstiloLoquendo)
+                }
                 onIrAColores()
             }
         )
 
-        // Módulo 3: Modo inclusivo
         TarjetaModuloAjuste(
             icono = {
                 Box(
@@ -136,56 +141,13 @@ fun AjustesPrincipalScreen(
                 }
             },
             titulo = "Modo inclusivo",
-            subtitulo = if (estado.filtroColor != FiltroColor.SIN_FILTRO) {
-                "${estado.resumenModoInclusivo} · ${estado.filtroColor.titulo}"
-            } else {
-                estado.resumenModoInclusivo
-            },
+            subtitulo = "${estado.etiquetaTamanoLetra} · Tema ${estado.tema.titulo.lowercase()}",
             onClick = {
                 vibrarSiActivo()
+                if (estado.tocaYEscucha) {
+                    lector?.hablar("Abriendo Modo inclusivo", estado.vozEstiloLoquendo)
+                }
                 onIrAModoInclusivo()
-            }
-        )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = "Ayudas rápidas",
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-
-        TarjetaCheckboxAjuste(
-            titulo = "Lectura en voz alta",
-            subtitulo = "Tu mascota lee todo por ti",
-            icono = Icons.Default.VolumeUp,
-            checked = estado.lecturaVozAlta,
-            onCheckedChange = {
-                vibrarSiActivo()
-                ajustesRepositorio.setLecturaVozAlta(it)
-            }
-        )
-
-        TarjetaCheckboxAjuste(
-            titulo = "Comandos de voz",
-            subtitulo = "Di «siguiente» o «repetir»",
-            icono = Icons.Default.Hearing,
-            checked = estado.comandosVoz,
-            onCheckedChange = {
-                vibrarSiActivo()
-                ajustesRepositorio.setComandosVoz(it)
-            }
-        )
-
-        TarjetaCheckboxAjuste(
-            titulo = "Recordatorio de estudio",
-            subtitulo = "Todos los días a las 4:30 p. m.",
-            icono = Icons.Default.Alarm,
-            checked = estado.recordatorioEstudio,
-            onCheckedChange = {
-                vibrarSiActivo()
-                ajustesRepositorio.setRecordatorioEstudio(it)
             }
         )
 
@@ -200,6 +162,7 @@ fun ModoInclusivoScreen(
 ) {
     val estado by ajustesRepositorio.estado.collectAsState()
     val haptic = LocalHapticFeedback.current
+    val lector = LocalLectorAccesible.current
 
     fun vibrarSiActivo() {
         if (estado.avisosVibracionYLuz) {
@@ -247,75 +210,125 @@ fun ModoInclusivoScreen(
                     )
                 }
             }
-            Text(
-                text = "Modo inclusivo",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
+            Column {
+                Text(
+                    text = "Modo inclusivo",
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = "Accesibilidad y personalización",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+                )
+            }
         }
 
         Text(
-            text = "Atajos: toca lo que se parece a ti",
+            text = "Accesibilidad de Audio (Para alumnos ciegos)",
             fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.onBackground
         )
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            TarjetaAtajoInclusivo(
-                titulo = "Veo las letras chicas",
-                subtitulo = "Letra grande y más espacio",
-                icono = Icons.Default.FormatSize,
-                activo = estado.escalaTexto >= 1.25f,
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    vibrarSiActivo()
-                    ajustesRepositorio.aplicarAtajoLetrasChicas()
+        TarjetaSwitchAjuste(
+            titulo = "Audio al ingresar a la app",
+            subtitulo = "Al entrar, el comando de audio te habla y guía",
+            icono = Icons.Default.VolumeUp,
+            checked = estado.audioAlIngresar,
+            onCheckedChange = { activo ->
+                vibrarSiActivo()
+                ajustesRepositorio.setAudioAlIngresar(activo)
+                if (activo) {
+                    lector?.hablar("Audio al ingresar activado.", estado.vozEstiloLoquendo)
                 }
-            )
-            TarjetaAtajoInclusivo(
-                titulo = "Me molesta la luz",
-                subtitulo = "Fondo oscuro y suave",
-                icono = Icons.Default.DarkMode,
-                activo = estado.tema == TemaPantalla.OSCURO,
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    vibrarSiActivo()
-                    ajustesRepositorio.aplicarAtajoMolestaLuz()
-                }
-            )
-        }
+            }
+        )
 
-        Row(
+        TarjetaSwitchAjuste(
+            titulo = "Toca y escucha (Lector de pantalla)",
+            subtitulo = "Toca una vez para saber qué es. Mantén presionado para leer el texto completo.",
+            icono = Icons.Default.TouchApp,
+            checked = estado.tocaYEscucha,
+            onCheckedChange = { activo ->
+                vibrarSiActivo()
+                ajustesRepositorio.setTocaYEscucha(activo)
+                if (activo) {
+                    lector?.hablar(
+                        "Toca y escucha activado. Toca una vez para escuchar qué elemento es, o mantén presionado para leer el texto completo.",
+                        estado.vozEstiloLoquendo
+                    )
+                }
+            }
+        )
+
+        Card(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            shape = RoundedCornerShape(18.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
         ) {
-            TarjetaAtajoInclusivo(
-                titulo = "Confundo colores",
-                subtitulo = "Íconos y colores seguros",
-                icono = Icons.Default.ColorLens,
-                activo = estado.filtroColor != FiltroColor.SIN_FILTRO,
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    vibrarSiActivo()
-                    ajustesRepositorio.aplicarAtajoConfundoColores()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            Icons.Default.RecordVoiceOver,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "Voz estilo Loquendo (Jorge)",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (estado.vozEstiloLoquendo) "Narrador Loquendo activo" else "Voz estándar del teléfono",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = estado.vozEstiloLoquendo,
+                        onCheckedChange = {
+                            vibrarSiActivo()
+                            ajustesRepositorio.setVozEstiloLoquendo(it)
+                        }
+                    )
                 }
-            )
-            TarjetaAtajoInclusivo(
-                titulo = "Prefiero escuchar",
-                subtitulo = "Voz y descripciones",
-                icono = Icons.Default.VolumeUp,
-                activo = estado.lecturaVozAlta && estado.comandosVoz,
-                modifier = Modifier.weight(1f),
-                onClick = {
-                    vibrarSiActivo()
-                    ajustesRepositorio.aplicarAtajoPrefieroEscuchar()
+
+                OutlinedButton(
+                    onClick = {
+                        vibrarSiActivo()
+                        lector?.hablar(
+                            texto = "Hola, soy ${estado.nombreMascotaFormateado}. Así te voy a guiar y leer tus lecciones en la aplicación.",
+                            estiloLoquendo = estado.vozEstiloLoquendo
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Probar voz ahora", fontWeight = FontWeight.Bold)
                 }
-            )
+            }
         }
 
         Card(
@@ -450,63 +463,6 @@ fun ModoInclusivoScreen(
             )
         }
 
-        Text(
-            text = "Filtros de daltonismo",
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(
-                    FiltroColor.SIN_FILTRO,
-                    FiltroColor.ROJO_VERDE,
-                    FiltroColor.AZUL_AMARILLO
-                ).forEach { filtro ->
-                    ChipFiltroColor(
-                        filtro = filtro,
-                        seleccionado = estado.filtroColor == filtro,
-                        onClick = {
-                            vibrarSiActivo()
-                            ajustesRepositorio.elegirFiltroColor(filtro)
-                        }
-                    )
-                }
-            }
-            ChipFiltroColor(
-                filtro = FiltroColor.GRISES,
-                seleccionado = estado.filtroColor == FiltroColor.GRISES,
-                onClick = {
-                    vibrarSiActivo()
-                    ajustesRepositorio.elegirFiltroColor(FiltroColor.GRISES)
-                }
-            )
-        }
-
-        TarjetaCheckboxAjuste(
-            titulo = "Subtítulos y lengua de señas",
-            subtitulo = "En cada audio",
-            checked = estado.subtitulosYSenas,
-            onCheckedChange = {
-                vibrarSiActivo()
-                ajustesRepositorio.setSubtitulosYSenas(it)
-            }
-        )
-
-        TarjetaCheckboxAjuste(
-            titulo = "Avisos con vibración y luz",
-            subtitulo = "Sin depender del sonido",
-            checked = estado.avisosVibracionYLuz,
-            onCheckedChange = {
-                ajustesRepositorio.setAvisosVibracionYLuz(it)
-                if (it) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            }
-        )
-
         Spacer(modifier = Modifier.height(16.dp))
     }
 }
@@ -558,6 +514,57 @@ private fun TarjetaModuloAjuste(
 }
 
 @Composable
+private fun TarjetaSwitchAjuste(
+    titulo: String,
+    subtitulo: String,
+    icono: ImageVector,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) },
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icono,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = titulo,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = subtitulo,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange
+            )
+        }
+    }
+}
+
+@Composable
 internal fun TarjetaCheckboxAjuste(
     titulo: String,
     subtitulo: String,
@@ -590,62 +597,19 @@ internal fun TarjetaCheckboxAjuste(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = titulo,
-                    fontSize = 16.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = subtitulo,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                 )
             }
             Checkbox(
                 checked = checked,
                 onCheckedChange = onCheckedChange
-            )
-        }
-    }
-}
-
-@Composable
-private fun TarjetaAtajoInclusivo(
-    titulo: String,
-    subtitulo: String,
-    icono: ImageVector,
-    activo: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Card(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = 104.dp),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = if (activo) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = icono,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
-            )
-            Text(
-                text = titulo,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = subtitulo,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
             )
         }
     }
@@ -692,34 +656,5 @@ private fun TarjetaTemaPreview(
                 maxLines = 1
             )
         }
-    }
-}
-
-@Composable
-private fun ChipFiltroColor(
-    filtro: FiltroColor,
-    seleccionado: Boolean,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = if (seleccionado) {
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        border = BorderStroke(
-            width = 1.5.dp,
-            color = MaterialTheme.colorScheme.primary
-        )
-    ) {
-        Text(
-            text = if (seleccionado) "${filtro.titulo} ✓" else filtro.titulo,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-        )
     }
 }
