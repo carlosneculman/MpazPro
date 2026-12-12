@@ -29,24 +29,26 @@ El sistema contempla tres perfiles de uso delimitados:
 - Filtra las planificaciones por asignatura (Lenguaje, Matemáticas, Historia y Ciencias).
 - Escucha los audios adjuntos por el docente directamente desde la solicitud antes de aprobar el OA o solicitar cambios.
 - Verifica la trazabilidad y pertenencia de las actividades con los Objetivos de Aprendizaje.
+- Accede a **Ajustes** desde la barra superior y cuenta con una mascota motivacional interactiva en el panel.
 
 ### Docente de Asignatura
 - Alterna entre las 4 asignaturas para gestionar y editar las lecciones del curso.
 - Selecciona los Objetivos de Aprendizaje disponibles y personaliza títulos, descripciones e instrucciones.
 - Sube archivos de audio propios desde el teléfono para cada lección sin límite de duración, con vista previa del reproductor.
 - Consulta, descarga en PDF y valida los informes de rendimiento pedagógico.
+- Accede a **Ajustes** desde la barra superior y cuenta con una mascota motivacional interactiva en el panel.
 
 ### Estudiante
-- Accede al material didáctico asignado para su curso, iniciando con el progreso en 0% y desbloqueando etapas a medida que completa cada lección.
+- Accede al material didáctico asignado para su curso, iniciando con el progreso en 0%; las etapas futuras permanecen ocultas en negro (`BLOQUEADO`) y se revelan con una animación al completar la lección anterior.
 - Escucha el audio de apoyo de la clase con controles para pausar, adelantar o retroceder.
 - Resuelve actividades de ejercitación y visualiza al instante la corrección de sus respuestas.
 - Desbloquea medallas Pokémon al completar lecciones y consulta su colección en la vitrina de su perfil.
-- Personaliza su foto de perfil desde la cámara o galería, configura ajustes visuales de accesibilidad y activa notificaciones de recordatorio de estudio.
+- Personaliza su foto de perfil desde la cámara o galería, activa recordatorios de estudio y configura **Ajustes** (*Mi mascota*, *Personalización de color* y *Modo inclusivo* con temas, tamaño de letra, lector de voz `TextToSpeech` y *Toca y escucha*).
 - *Nota:* El perfil de estudiante no puede modificar contenidos ni acceder a los informes docentes.
 
 ## 5. Arquitectura y Stack Tecnológico
 ## 5. Arquitectura y Stack Tecnológico
-- **Cliente Móvil:** Kotlin, Jetpack Compose, Material Design 3, arquitectura MVVM (`StateFlow`, `ViewModel`, `Lifecycle`), Retrofit 2, Gson y Coil.
+- **Cliente Móvil:** Kotlin, Jetpack Compose, Material Design 3, arquitectura MVVM (`StateFlow`, `ViewModel`, `Lifecycle`), `TextToSpeech`, Retrofit 2, Gson y Coil.
 - **Backend y Persistencia:** API REST en Node.js con Express (estructura modular `routes/` y `controllers/`), conectada a PostgreSQL y desplegada en AWS EC2.
   - **Repositorio Backend:** `https://github.com/crisHermA02/backend-eltarugo`
 - **Integración Externa:** Consumo de **PokéAPI** para la obtención de sprites oficiales y metadatos de recompensas.
