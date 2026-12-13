@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cl.duoc.mpazpro.data.remote.MedallaDto
-import cl.duoc.mpazpro.data.remote.RetrofitClient
 import cl.duoc.mpazpro.domain.Opciones
 import cl.duoc.mpazpro.nativo.*
 import cl.duoc.mpazpro.ui.components.*
@@ -140,7 +139,8 @@ fun PerfilScreen(
     mostrarAjustes: Boolean = false,
     navAjustes: () -> Unit = {},
     idUsuarioActual: Int = 1,
-    vm: PerfilViewModel = viewModel(factory = AppViewModelProvider.Factory)
+    vm: PerfilViewModel = viewModel(factory = AppViewModelProvider.Factory),
+    medallasVm: MedallasViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val context = LocalContext.current
     val u by vm.usuario.collectAsStateWithLifecycle()
@@ -150,22 +150,10 @@ fun PerfilScreen(
     }
     val scrollState = rememberScrollState()
 
-    var medallas by remember { mutableStateOf<List<MedallaDto>>(emptyList()) }
-    var cargandoMedallas by remember { mutableStateOf(false) }
+    val medallas by medallasVm.ui.collectAsStateWithLifecycle()
 
     LaunchedEffect(idUsuarioActual, mostrarAjustes) {
-        if (mostrarAjustes && idUsuarioActual > 0) {
-            cargandoMedallas = true
-            try {
-                val response = RetrofitClient.api.obtenerMedallas(idUsuarioActual)
-                if (response.isSuccessful) {
-                    medallas = response.body().orEmpty()
-                }
-            } catch (_: Exception) {
-            } finally {
-                cargandoMedallas = false
-            }
-        }
+        if (mostrarAjustes && idUsuarioActual > 0) medallasVm.cargar(idUsuarioActual)
     }
 
     Scaffold(
@@ -298,8 +286,8 @@ fun PerfilScreen(
             if (mostrarAjustes) {
                 Spacer(Modifier.height(24.dp))
                 VitrinaMedallasPokemon(
-                    medallas = medallas,
-                    cargando = cargandoMedallas
+                    medallas = medallas.medallas,
+                    cargando = medallas.cargando
                 )
             }
 

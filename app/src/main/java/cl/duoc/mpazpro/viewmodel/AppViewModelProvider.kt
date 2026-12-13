@@ -5,6 +5,8 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import cl.duoc.mpazpro.MpazApplication
+import cl.duoc.mpazpro.data.MedallasRepositorio
+import cl.duoc.mpazpro.data.PokemonRepository
 import cl.duoc.mpazpro.data.UsuarioRepositorio
 
 /**
@@ -20,7 +22,15 @@ object AppViewModelProvider {
         initializer { RecuperarViewModel(repositorio()) }
         initializer { PerfilViewModel(repositorio()) }
         initializer { AprendizajeViewModel(repositorio()) }
+        initializer { MateriaViewModel(repositorio()) }
+        initializer { LeccionViewModel(repositorio(), medallas()) }
+        initializer { MedallasViewModel(medallas()) }
     }
+}
+
+private fun CreationExtras.medallas(): MedallasRepositorio {
+    val app = this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY] as MpazApplication
+    return MedallasRepositorio(PokemonRepository(app))
 }
 
 private fun CreationExtras.repositorio(): UsuarioRepositorio =

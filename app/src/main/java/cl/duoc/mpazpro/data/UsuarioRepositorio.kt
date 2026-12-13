@@ -6,7 +6,12 @@ import android.graphics.Bitmap
 import cl.duoc.mpazpro.data.remote.LoginRequest
 import cl.duoc.mpazpro.data.remote.RegistroRequest
 import cl.duoc.mpazpro.data.remote.RetrofitClient
+import cl.duoc.mpazpro.domain.Contenido
+import cl.duoc.mpazpro.domain.EstadoLeccion
+import cl.duoc.mpazpro.domain.Leccion
+import cl.duoc.mpazpro.domain.Materia
 import cl.duoc.mpazpro.domain.RolUsuario
+import cl.duoc.mpazpro.domain.aplicarProgreso
 import cl.duoc.mpazpro.domain.Usuario
 import cl.duoc.mpazpro.ui.ajustes.AjustesRepositorio
 import com.google.gson.JsonParseException
@@ -124,6 +129,7 @@ class UsuarioRepositorio(private val context: Context) {
         editor.apply()
 
         limpiarArchivosFotosLocales()
+        recienDesbloqueada = null
         ajustesRepo.cerrarSesionUsuario()
         _usuario.value = null
     }
@@ -163,12 +169,43 @@ class UsuarioRepositorio(private val context: Context) {
 
     private fun normalizar(correo: String) = correo.trim().lowercase()
 
+    private var recienDesbloqueada: Pair<Materia, Int>? = null
+
+    private fun claveProgreso(materia: String, idLeccion: String) =
+        "PROGRESO_${_usuario.value?.id}_${materia}_$idLeccion"
+
     fun guardarProgresoLeccion(materia: String, idLeccion: String, completada: Boolean) {
-        prefs.edit().putBoolean("PROGRESO_${materia}_$idLeccion", completada).apply()
+        prefs.edit().putBoolean(claveProgreso(materia, idLeccion), completada).apply()
     }
 
     fun esLeccionCompletada(materia: String, idLeccion: String): Boolean {
-        return prefs.getBoolean("PROGRESO_${materia}_$idLeccion", false)
+        return prefs.getBoolean(claveProgreso(materia, idLeccion), false)
+    }
+
+    /** Catálogo de lecciones con el avance guardado del usuario activo. */
+    fun leccionesDe(materia: Materia): List<Leccion> {
+        val catalogo = Contenido.lecciones(materia)
+        val completadas = catalogo
+            .filter { esLeccionCompletada(materia.name, it.numero.toString()) }
+            .map { it.numero }
+            .toSet()
+        return aplicarProgreso(catalogo, completadas)
+    }
+
+    fun completarLeccion(materia: Materia, numeroLeccion: Int) {
+        val antes = leccionesDe(materia)
+        guardarProgresoLeccion(materia.name, numeroLeccion.toString(), completada = true)
+        val desbloqueada = leccionesDe(materia).zip(antes).firstOrNull { (ahora, previa) ->
+            previa.estado == EstadoLeccion.BLOQUEADA && ahora.estado == EstadoLeccion.EN_CURSO
+        }?.first
+        if (desbloqueada != null) recienDesbloqueada = materia to desbloqueada.numero
+    }
+
+    fun recienDesbloqueada(materia: Materia): Int? =
+        recienDesbloqueada?.takeIf { it.first == materia }?.second
+
+    fun limpiarRecienDesbloqueada(materia: Materia) {
+        if (recienDesbloqueada?.first == materia) recienDesbloqueada = null
     }
 
     fun guardarRutaFotoPerfil(ruta: String) {

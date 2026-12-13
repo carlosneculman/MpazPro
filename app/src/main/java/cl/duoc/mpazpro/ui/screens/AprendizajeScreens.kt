@@ -29,11 +29,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
-import cl.duoc.mpazpro.data.PokemonRepository
-import cl.duoc.mpazpro.data.remote.MedallaDto
-import cl.duoc.mpazpro.data.remote.RetrofitClient
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import cl.duoc.mpazpro.viewmodel.AppViewModelProvider
+import cl.duoc.mpazpro.viewmodel.LeccionViewModel
+import cl.duoc.mpazpro.viewmodel.MateriaViewModel
 import cl.duoc.mpazpro.domain.*
-import cl.duoc.mpazpro.model.Pokemon
 import cl.duoc.mpazpro.nativo.LocalFiltroMiopia
 import cl.duoc.mpazpro.nativo.LocalLectorAccesible
 import cl.duoc.mpazpro.nativo.LocalTocaYEscucha
@@ -48,7 +49,6 @@ import cl.duoc.mpazpro.ui.ajustes.leerEstadoAjustesSnapshot
 import cl.duoc.mpazpro.ui.components.*
 import cl.duoc.mpazpro.ui.theme.*
 import coil.compose.AsyncImage
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -58,7 +58,8 @@ fun InicioScreen(
     navA: () -> Unit = {},
     mascotaEmoji: String = "🐶",
     mascotaNombre: String = "Copito",
-    ajustesEstado: AjustesEstado? = null
+    ajustesEstado: AjustesEstado? = null,
+    vm: MateriaViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val context = LocalContext.current
     val estadoActual = ajustesEstado ?: remember(mascotaEmoji, mascotaNombre) {
@@ -228,8 +229,7 @@ fun InicioScreen(
                 items(Materia.entries) { m ->
                     val c = m.colores(estadoActual.colorPersonalizadoDe(m))
                     val colorContenido = if (c.principal.luminance() > 0.62f) Color(0xFF1B1E28) else Color.White
-                    val lecciones = Contenido.lecciones(m)
-                    val pct = Contenido.calcularProgreso(lecciones)
+                    val pct = vm.porcentaje(m)
 
                     Box(
                         Modifier
@@ -296,21 +296,16 @@ fun MateriaScreen(
     materia: Materia,
     navAtras: () -> Unit,
     navLeccion: (String) -> Unit,
-    colorPersonalizado: Color? = null
+    colorPersonalizado: Color? = null,
+    vm: MateriaViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val colores = materia.colores(colorPersonalizado)
     val textoBarra = if (colores.principal.luminance() > 0.62f) Color(0xFF1B1E28) else Color.White
-    val lecciones = Contenido.lecciones(materia)
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    LaunchedEffect(materia) { vm.cargar(materia) }
+    val lecciones = ui.lecciones
     val completadas = lecciones.count { it.estado == EstadoLeccion.COMPLETADA }
     val progreso = if (lecciones.isNotEmpty()) completadas.toFloat() / lecciones.size else 0f
-
-    var numeroRecienDesbloqueado by remember(materia) {
-        mutableStateOf(Contenido.obtenerRecienDesbloqueada(materia))
-    }
-
-    LaunchedEffect(Unit) {
-        numeroRecienDesbloqueado = Contenido.obtenerRecienDesbloqueada(materia)
-    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -363,11 +358,8 @@ fun MateriaScreen(
                 TarjetaLeccionAnimada(
                     leccion = leccion,
                     colorPrincipal = colores.principal,
-                    esRecienDesbloqueada = numeroRecienDesbloqueado == leccion.numero,
-                    onAnimacionTerminada = {
-                        Contenido.limpiarRecienDesbloqueada(materia)
-                        numeroRecienDesbloqueado = null
-                    },
+                    esRecienDesbloqueada = ui.recienDesbloqueada == leccion.numero,
+                    onAnimacionTerminada = { vm.animacionTerminada(materia) },
                     onClick = { navLeccion(leccion.numero.toString()) }
                 )
             }
@@ -384,42 +376,27 @@ fun LeccionScreen(
     idUsuarioActual: Int = 1,
     mascotaEmoji: String = "🐶",
     mascotaNombre: String = "Copito",
-    colorPersonalizado: Color? = null
+    colorPersonalizado: Color? = null,
+    vm: LeccionViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val colores = materia.colores(colorPersonalizado)
     val textoBarra = if (colores.principal.luminance() > 0.62f) Color(0xFF1B1E28) else Color.White
-    val lecciones = Contenido.lecciones(materia)
-    val leccion = lecciones.find { it.numero.toString() == idLeccion }
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    LaunchedEffect(materia, idLeccion) { vm.cargar(materia, idLeccion) }
+    val leccion = ui.leccion
 
     val lector = LocalLectorAccesible.current
     val tocaYEscucha = LocalTocaYEscucha.current
     val vozLoquendo = LocalVozLoquendo.current
     val filtroMiopia = LocalFiltroMiopia.current
 
-    var respuestaSeleccionada by rememberSaveable(idLeccion) { mutableStateOf<Int?>(null) }
-    var mostrarFeedback by rememberSaveable(idLeccion) { mutableStateOf(false) }
-    var enviandoMedalla by remember { mutableStateOf(false) }
-
+    val respuestaSeleccionada = ui.respuesta
+    val mostrarFeedback = ui.respuesta != null
+    val esCorrecta = ui.esCorrecta
     val scrollState = rememberScrollState()
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
 
     val tipoMascota = MascotaTipo.porEmoji(mascotaEmoji) ?: MascotaTipo.PERRO
     val nombreVisible = mascotaNombre.capitalizarNombre()
-
-    val pokemonRepo = remember { PokemonRepository(context) }
-    var pokemonGanado by remember { mutableStateOf<Pokemon?>(null) }
-
-    val letraSeleccionada = when (respuestaSeleccionada) {
-        1 -> "A"
-        2 -> "B"
-        else -> ""
-    }
-    val esCorrecta = leccion != null && respuestaSeleccionada != null &&
-            Validaciones.esRespuestaCorrecta(
-                seleccion = letraSeleccionada,
-                respuestaCorrecta = leccion.respuestaCorrecta
-            )
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -605,10 +582,7 @@ fun LeccionScreen(
                         }
 
                         OutlinedButton(
-                            onClick = {
-                                respuestaSeleccionada = 1
-                                mostrarFeedback = true
-                            },
+                            onClick = { vm.responder(1) },
                             enabled = !mostrarFeedback,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
@@ -645,10 +619,7 @@ fun LeccionScreen(
                         Spacer(modifier = Modifier.height(10.dp))
 
                         OutlinedButton(
-                            onClick = {
-                                respuestaSeleccionada = 2
-                                mostrarFeedback = true
-                            },
+                            onClick = { vm.responder(2) },
                             enabled = !mostrarFeedback,
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
@@ -709,10 +680,7 @@ fun LeccionScreen(
                                         }
                                         Spacer(modifier = Modifier.height(10.dp))
                                         Button(
-                                            onClick = {
-                                                respuestaSeleccionada = null
-                                                mostrarFeedback = false
-                                            },
+                                            onClick = vm::reintentar,
                                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828)),
                                             shape = RoundedCornerShape(10.dp)
                                         ) {
@@ -730,29 +698,8 @@ fun LeccionScreen(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Button(
-                    onClick = {
-                        Contenido.marcarComoCompletada(materia, leccion.numero)
-                        enviandoMedalla = true
-                        scope.launch {
-                            val poke = pokemonRepo.obtenerPokemonAleatorio()
-                            try {
-                                RetrofitClient.api.desbloquearMedalla(
-                                    MedallaDto(
-                                        id_user = idUsuarioActual,
-                                        materia = materia.name,
-                                        numero_leccion = leccion.numero,
-                                        id_pokemon = poke.id ?: 25,
-                                        nombre_pokemon = poke.nombreFormateado
-                                    )
-                                )
-                            } catch (_: Exception) {
-                            } finally {
-                                enviandoMedalla = false
-                                pokemonGanado = poke
-                            }
-                        }
-                    },
-                    enabled = esCorrecta && !enviandoMedalla,
+                    onClick = { vm.completar(idUsuarioActual) },
+                    enabled = esCorrecta && !ui.enviando,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp),
@@ -763,27 +710,27 @@ fun LeccionScreen(
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Text(
-                        text = if (enviandoMedalla) "Guardando medalla..." else "Marcar como Completada",
+                        text = if (ui.enviando) "Guardando medalla..." else "Marcar como Completada",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (esCorrecta && !enviandoMedalla) Color.White else Color.DarkGray
+                        color = if (esCorrecta && !ui.enviando) Color.White else Color.DarkGray
                     )
                 }
             }
-        } else {
+        } else if (ui.cargada) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("Lección no encontrada")
             }
         }
 
-        pokemonGanado?.let { poke ->
+        ui.medalla?.let { poke ->
             val tiposTexto = poke.types
                 ?.mapNotNull { it.type?.name?.replaceFirstChar { c -> c.uppercase() } }
                 ?.joinToString(" / ")
 
             AlertDialog(
                 onDismissRequest = {
-                    pokemonGanado = null
+                    vm.cerrarMedalla()
                     navAtras()
                 },
                 containerColor = Color.White,
@@ -826,7 +773,7 @@ fun LeccionScreen(
                 confirmButton = {
                     Button(
                         onClick = {
-                            pokemonGanado = null
+                            vm.cerrarMedalla()
                             navAtras()
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = Primario)
