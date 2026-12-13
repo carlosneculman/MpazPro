@@ -18,6 +18,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -86,6 +87,16 @@ fun AppNavHost(
     }
 
     val usuarioActual by repositorio.usuario.collectAsState()
+
+    LaunchedEffect(usuarioActual) {
+        if (usuarioActual == null) {
+            val rutaActual = navController.currentDestination?.route
+            val rutasPublicas = setOf(Rutas.BIENVENIDA, Rutas.LOGIN, Rutas.REGISTRO, Rutas.RECUPERAR)
+            if (rutaActual != null && rutaActual !in rutasPublicas) {
+                navController.irLimpiando(Rutas.LOGIN)
+            }
+        }
+    }
     val esEstudiante = usuarioActual?.rol == RolUsuario.ESTUDIANTE
     val ajustesEstado by ajustesRepositorio.estado.collectAsState()
     val mascotaEmojiActual = ajustesEstado.mascota.emoji

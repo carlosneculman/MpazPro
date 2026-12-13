@@ -27,6 +27,11 @@ data class PerfilFormUiState(
     val guardado: Boolean = false
 )
 
+data class EliminarCuentaUiState(
+    val eliminando: Boolean = false,
+    val error: String? = null
+)
+
 data class UsuarioUiState(
     val id_user: Int = 0,
     val nombre: String = "",
@@ -61,6 +66,9 @@ private fun Usuario?.aUi(
 class PerfilViewModel(private val repo: UsuarioRepositorio) : ViewModel() {
     private val _form = MutableStateFlow(PerfilFormUiState())
     val form: StateFlow<PerfilFormUiState> = _form.asStateFlow()
+
+    private val _eliminar = MutableStateFlow(EliminarCuentaUiState())
+    val eliminar: StateFlow<EliminarCuentaUiState> = _eliminar.asStateFlow()
 
     private val _fotoBytes = MutableStateFlow<ByteArray?>(null)
     val fotoBytes: StateFlow<ByteArray?> = _fotoBytes.asStateFlow()
@@ -136,6 +144,23 @@ class PerfilViewModel(private val repo: UsuarioRepositorio) : ViewModel() {
     fun recordatorios(activo: Boolean) {
         repo.guardarRecordatorios(activo)
     }
+    fun eliminarCuenta(onExito: () -> Unit) {
+        if (_eliminar.value.eliminando) return
+        _eliminar.value = EliminarCuentaUiState(eliminando = true)
+        viewModelScope.launch {
+            val error = repo.eliminarCuenta()
+            _eliminar.value = EliminarCuentaUiState(error = error)
+            if (error == null) {
+                _fotoBytes.value = null
+                onExito()
+            }
+        }
+    }
+
+    fun limpiarErrorEliminar() {
+        _eliminar.update { it.copy(error = null) }
+    }
+
     fun cerrarSesion() {
         _fotoBytes.value = null
         repo.guardarRutaFotoPerfil("")

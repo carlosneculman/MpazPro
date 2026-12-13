@@ -14,4 +14,7 @@ interface ProgresoDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun marcarCompletada(progreso: ProgresoEntity)
+
+    @Query("DELETE FROM progreso_leccion WHERE usuarioId = :usuarioId")
+    suspend fun eliminarDeUsuario(usuarioId: String)
 }

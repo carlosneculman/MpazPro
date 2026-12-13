@@ -9,6 +9,7 @@ import cl.duoc.mpazpro.data.local.ProgresoEntity
 import cl.duoc.mpazpro.data.remote.LoginRequest
 import cl.duoc.mpazpro.data.remote.RegistroRequest
 import cl.duoc.mpazpro.data.remote.RetrofitClient
+import cl.duoc.mpazpro.data.remote.TOKEN_LOCAL_PRUEBAS
 import cl.duoc.mpazpro.domain.Contenido
 import cl.duoc.mpazpro.domain.EstadoLeccion
 import cl.duoc.mpazpro.domain.Leccion
@@ -57,7 +58,7 @@ class UsuarioRepositorio(
             }
             if (cuentaPrueba != null) {
                 prefs.edit()
-                    .putString(TOKEN, "token_local_pruebas")
+                    .putString(TOKEN, TOKEN_LOCAL_PRUEBAS)
                     .putString(SESION, cuentaPrueba.first)
                     .putString(NOMBRE, cuentaPrueba.second)
                     .putInt(ROL_ID, cuentaPrueba.third)
@@ -120,6 +121,36 @@ class UsuarioRepositorio(
         "Sin conexión con el servidor"
     } catch (e: JsonParseException) {
         "Respuesta inesperada del servidor"
+    }
+
+    /**
+     * Elimina la cuenta del usuario con sesión activa (DELETE /api/usuarios/{id}, protegido con token).
+     * Devuelve null si salió bien; si no, el mensaje de error para mostrar en pantalla.
+     */
+    suspend fun eliminarCuenta(): String? {
+        val id = _usuario.value?.id ?: return "No hay una sesión activa"
+        val idNumerico = id.toIntOrNull() ?: return "No hay una sesión activa"
+        val token = obtenerToken()
+        if (token.isNullOrBlank() || token == TOKEN_LOCAL_PRUEBAS) {
+            return "Las cuentas de prueba no se pueden eliminar"
+        }
+        return try {
+            val r = RetrofitClient.api.eliminarCuenta(idNumerico)
+            when {
+                r.isSuccessful || r.code() == 404 -> {
+                    // 404: la cuenta ya no existe en el servidor, igual limpiamos lo local
+                    progresoDao.eliminarDeUsuario(id)
+                    cerrarSesion()
+                    null
+                }
+                r.code() == 401 -> "Tu sesión expiró. Inicia sesión nuevamente"
+                r.code() == 403 -> "No tienes permiso para eliminar esta cuenta"
+                r.code() == 409 -> "No se puede eliminar la cuenta porque tiene datos asociados"
+                else -> "No se pudo eliminar la cuenta. Intenta nuevamente"
+            }
+        } catch (e: IOException) {
+            "Sin conexión con el servidor"
+        }
     }
 
     fun cerrarSesion() {

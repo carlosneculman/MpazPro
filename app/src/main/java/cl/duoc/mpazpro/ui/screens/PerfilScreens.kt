@@ -145,6 +145,8 @@ fun PerfilScreen(
     val context = LocalContext.current
     val u by vm.usuario.collectAsStateWithLifecycle()
     val fotoBytes by vm.fotoBytes.collectAsStateWithLifecycle()
+    val eliminar by vm.eliminar.collectAsStateWithLifecycle()
+    var mostrarDialogoEliminar by rememberSaveable { mutableStateOf(false) }
     val noti = rememberPermisoNotificaciones { concedido ->
         vm.recordatorios(concedido)
     }
@@ -305,7 +307,56 @@ fun PerfilScreen(
             ) {
                 Text("Cerrar sesión", color = ErrorRojo, fontSize = 16.sp)
             }
+
+            Spacer(Modifier.height(8.dp))
+            TextButton(
+                onClick = {
+                    vm.limpiarErrorEliminar()
+                    mostrarDialogoEliminar = true
+                },
+                enabled = !eliminar.eliminando,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    if (eliminar.eliminando) "Eliminando cuenta..." else "Eliminar mi cuenta",
+                    color = ErrorRojo,
+                    fontSize = 14.sp
+                )
+            }
+            eliminar.error?.let { mensaje ->
+                Text(
+                    text = mensaje,
+                    color = ErrorRojo,
+                    fontSize = 13.sp,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
+    }
+
+    if (mostrarDialogoEliminar) {
+        AlertDialog(
+            onDismissRequest = { mostrarDialogoEliminar = false },
+            title = { Text("¿Eliminar tu cuenta?") },
+            text = {
+                Text("Se borrarán tu perfil, tu foto, tus medallas y tus ajustes. Esta acción no se puede deshacer.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        mostrarDialogoEliminar = false
+                        vm.eliminarCuenta { sal() }
+                    }
+                ) {
+                    Text("Eliminar", color = ErrorRojo)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { mostrarDialogoEliminar = false }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }
 
