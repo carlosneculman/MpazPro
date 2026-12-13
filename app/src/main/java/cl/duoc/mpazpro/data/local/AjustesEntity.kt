@@ -12,7 +12,7 @@ import cl.duoc.mpazpro.ui.ajustes.capitalizarNombre
 
 @Entity(tableName = "ajustes_usuario")
 data class AjustesEntity(
-    @PrimaryKey val id: Int = 1, // Registro único de configuración local
+    @PrimaryKey val id: Int = 1,
     val mascota: String = MascotaTipo.CUY.name,
     val nombreMascota: String = "Bruno",
     val fiestaSeleccionada: String = FiestaChile.FIESTAS_PATRIAS.name,

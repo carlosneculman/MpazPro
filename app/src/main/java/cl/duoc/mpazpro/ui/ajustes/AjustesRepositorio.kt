@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CompletableDeferred
 
 fun String.capitalizarNombre(): String {
     val limpio = trim().ifBlank { "Bruno" }
@@ -274,13 +274,6 @@ data class AjustesEstado(
     }
 }
 
-fun leerEstadoAjustesSnapshot(context: Context): AjustesEstado {
-    val dao = AppDatabase.getInstance(context).ajustesDao()
-    return runBlocking {
-        dao.obtenerAjustes()?.toEstado() ?: AjustesEstado()
-    }
-}
-
 class AjustesRepositorio private constructor(context: Context) {
 
     private val appContext = context.applicationContext
@@ -288,10 +281,18 @@ class AjustesRepositorio private constructor(context: Context) {
     private val dao = AppDatabase.getInstance(appContext).ajustesDao()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    private val _estado = MutableStateFlow(leerEstadoAjustesSnapshot(appContext))
+    private val _estado = MutableStateFlow(AjustesEstado())
     val estado: StateFlow<AjustesEstado> = _estado.asStateFlow()
 
     private var idUserActivo: Int? = prefs.getInt("id_user_activo", -1).takeIf { it != -1 }
+
+    /** Se completa cuando Room entrega por primera vez los ajustes guardados. */
+    private val cargado = CompletableDeferred<Unit>()
+
+    suspend fun estadoInicial(): AjustesEstado {
+        cargado.await()
+        return _estado.value
+    }
 
     init {
         scope.launch {
@@ -299,6 +300,7 @@ class AjustesRepositorio private constructor(context: Context) {
                 if (entidad != null) {
                     _estado.value = entidad.toEstado()
                 }
+                cargado.complete(Unit)
             }
         }
         idUserActivo?.let { sincronizarConUsuario(it) }
@@ -308,6 +310,7 @@ class AjustesRepositorio private constructor(context: Context) {
         idUserActivo = idUser
         prefs.edit().putInt("id_user_activo", idUser).apply()
         scope.launch {
+            cargado.await() // evita subir los valores por defecto antes de leer Room
             runCatching {
                 val resp = RetrofitClient.api.obtenerAjustes(idUser)
                 if (resp.isSuccessful && resp.body() != null) {

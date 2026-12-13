@@ -56,11 +56,6 @@ class AprendizajeViewModel(private val repositorio: UsuarioRepositorio) : ViewMo
             }
         }
     }
-    fun guardarLeccion(materia: String, idLeccion: String) {
-        if (esCorrecta.value) {
-            repositorio.guardarProgresoLeccion(materia, idLeccion, completada = true)
-        }
-    }
     fun reiniciarLeccion() {
         esCorrecta.value = false
         intentosRestantes.value = 3

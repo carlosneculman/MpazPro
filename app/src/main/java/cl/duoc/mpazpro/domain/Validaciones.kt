@@ -1,6 +1,5 @@
 package cl.duoc.mpazpro.domain
 
-/** Reglas de validación puras (sin dependencias de Android, fáciles de testear). */
 object Validaciones {
     const val CLAVE_MIN = 6
 

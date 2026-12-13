@@ -5,7 +5,6 @@ import cl.duoc.mpazpro.data.remote.MedallaDto
 import cl.duoc.mpazpro.data.remote.RetrofitClient
 import cl.duoc.mpazpro.model.Pokemon
 
-/** Une PokeAPI (de dónde sale la medalla) con nuestro backend (dónde se guarda). */
 class MedallasRepositorio(
     private val pokemonRepo: PokemonRepository,
     private val api: ApiService = RetrofitClient.api

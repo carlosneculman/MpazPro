@@ -49,10 +49,11 @@ class MainActivity : ComponentActivity() {
                 onDispose { lectorAccesible.liberar() }
             }
             LaunchedEffect(Unit) {
-                if (estadoAjustes.audioAlIngresar) {
+                val inicial = ajustesRepositorio.estadoInicial()
+                if (inicial.audioAlIngresar) {
                     lectorAccesible.hablar(
                         texto = "Bienvenido a la aplicación de la Escuela Marcela Paz. El comando de audio está activo. Toca una vez cualquier elemento para saber qué es.",
-                        estiloLoquendo = estadoAjustes.vozEstiloLoquendo
+                        estiloLoquendo = inicial.vozEstiloLoquendo
                     )
                 }
             }

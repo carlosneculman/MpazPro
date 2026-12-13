@@ -5,7 +5,6 @@ import cl.duoc.mpazpro.domain.EstadoRevisionUtp
 import cl.duoc.mpazpro.domain.Materia
 import cl.duoc.mpazpro.viewmodel.AprendizajeViewModel
 import io.mockk.mockk
-import io.mockk.verify
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -14,33 +13,23 @@ import org.junit.jupiter.api.Test
 class AprendizajeViewModelTest {
 
     @Test
-    fun `verificarRespuesta correcta marca acierto y guarda progreso en repositorio`() {
+    fun `verificarRespuesta correcta marca acierto`() {
         val repoMock = mockk<UsuarioRepositorio>(relaxed = true)
         val viewModel = AprendizajeViewModel(repoMock)
 
         viewModel.verificarRespuesta("  santiago ", "Santiago")
         assertTrue(viewModel.esCorrecta.value)
         assertEquals("¡Correcto! Respuesta acertada.", viewModel.mensajeFeedback.value)
-
-        viewModel.guardarLeccion("HISTORIA", "1")
-        verify(exactly = 1) {
-            repoMock.guardarProgresoLeccion("HISTORIA", "1", completada = true)
-        }
     }
 
     @Test
-    fun `verificarRespuesta incorrecta descuenta intentos y no guarda progreso`() {
+    fun `verificarRespuesta incorrecta descuenta intentos`() {
         val repoMock = mockk<UsuarioRepositorio>(relaxed = true)
         val viewModel = AprendizajeViewModel(repoMock)
 
         viewModel.verificarRespuesta("Valparaíso", "Santiago")
         assertFalse(viewModel.esCorrecta.value)
         assertEquals(2, viewModel.intentosRestantes.value)
-
-        viewModel.guardarLeccion("HISTORIA", "1")
-        verify(exactly = 0) {
-            repoMock.guardarProgresoLeccion(any(), any(), any())
-        }
     }
 
     @Test

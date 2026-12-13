@@ -3,6 +3,9 @@ package cl.duoc.mpazpro.data
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
+import cl.duoc.mpazpro.data.local.AppDatabase
+import cl.duoc.mpazpro.data.local.ProgresoDao
+import cl.duoc.mpazpro.data.local.ProgresoEntity
 import cl.duoc.mpazpro.data.remote.LoginRequest
 import cl.duoc.mpazpro.data.remote.RegistroRequest
 import cl.duoc.mpazpro.data.remote.RetrofitClient
@@ -15,14 +18,20 @@ import cl.duoc.mpazpro.domain.aplicarProgreso
 import cl.duoc.mpazpro.domain.Usuario
 import cl.duoc.mpazpro.ui.ajustes.AjustesRepositorio
 import com.google.gson.JsonParseException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 
-class UsuarioRepositorio(private val context: Context) {
+class UsuarioRepositorio(
+    private val context: Context,
+    private val progresoDao: ProgresoDao = AppDatabase.getInstance(context).progresoDao()
+) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences("mpazpro_usuarios", Context.MODE_PRIVATE)
     private val ajustesRepo: AjustesRepositorio by lazy {
@@ -171,31 +180,16 @@ class UsuarioRepositorio(private val context: Context) {
 
     private var recienDesbloqueada: Pair<Materia, Int>? = null
 
-    private fun claveProgreso(materia: String, idLeccion: String) =
-        "PROGRESO_${_usuario.value?.id}_${materia}_$idLeccion"
+    /** Lecciones con el avance del usuario activo; emite de nuevo cuando cambia la tabla. */
+    fun observarLecciones(materia: Materia): Flow<List<Leccion>> =
+        progresoDao.observarCompletadas(_usuario.value?.id.orEmpty(), materia.name)
+            .map { aplicarProgreso(Contenido.lecciones(materia), it.toSet()) }
 
-    fun guardarProgresoLeccion(materia: String, idLeccion: String, completada: Boolean) {
-        prefs.edit().putBoolean(claveProgreso(materia, idLeccion), completada).apply()
-    }
-
-    fun esLeccionCompletada(materia: String, idLeccion: String): Boolean {
-        return prefs.getBoolean(claveProgreso(materia, idLeccion), false)
-    }
-
-    /** Catálogo de lecciones con el avance guardado del usuario activo. */
-    fun leccionesDe(materia: Materia): List<Leccion> {
-        val catalogo = Contenido.lecciones(materia)
-        val completadas = catalogo
-            .filter { esLeccionCompletada(materia.name, it.numero.toString()) }
-            .map { it.numero }
-            .toSet()
-        return aplicarProgreso(catalogo, completadas)
-    }
-
-    fun completarLeccion(materia: Materia, numeroLeccion: Int) {
-        val antes = leccionesDe(materia)
-        guardarProgresoLeccion(materia.name, numeroLeccion.toString(), completada = true)
-        val desbloqueada = leccionesDe(materia).zip(antes).firstOrNull { (ahora, previa) ->
+    suspend fun completarLeccion(materia: Materia, numeroLeccion: Int) {
+        val usuarioId = _usuario.value?.id ?: return
+        val antes = observarLecciones(materia).first()
+        progresoDao.marcarCompletada(ProgresoEntity(usuarioId, materia.name, numeroLeccion))
+        val desbloqueada = observarLecciones(materia).first().zip(antes).firstOrNull { (ahora, previa) ->
             previa.estado == EstadoLeccion.BLOQUEADA && ahora.estado == EstadoLeccion.EN_CURSO
         }?.first
         if (desbloqueada != null) recienDesbloqueada = materia to desbloqueada.numero

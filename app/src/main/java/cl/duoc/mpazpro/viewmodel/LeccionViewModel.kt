@@ -11,6 +11,7 @@ import cl.duoc.mpazpro.model.Pokemon
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -33,14 +34,15 @@ class LeccionViewModel(
     private var materia: Materia? = null
 
     fun cargar(materia: Materia, idLeccion: String) {
-        val leccion = repo.leccionesDe(materia).find { it.numero.toString() == idLeccion }
         // Al rotar la pantalla se conserva la respuesta elegida.
-        if (this.materia == materia && _ui.value.leccion?.numero == leccion?.numero) return
+        if (this.materia == materia && _ui.value.leccion?.numero.toString() == idLeccion) return
         this.materia = materia
-        _ui.value = LeccionUiState(cargada = true, leccion = leccion)
+        viewModelScope.launch {
+            val leccion = repo.observarLecciones(materia).first().find { it.numero.toString() == idLeccion }
+            _ui.value = LeccionUiState(cargada = true, leccion = leccion)
+        }
     }
 
-    /** opcion: 1 = A, 2 = B */
     fun responder(opcion: Int) {
         val leccion = _ui.value.leccion ?: return
         val letra = if (opcion == 1) "A" else "B"
@@ -62,9 +64,9 @@ class LeccionViewModel(
         val materiaActual = materia ?: return
         if (!estado.esCorrecta || estado.enviando) return
 
-        repo.completarLeccion(materiaActual, leccion.numero)
         _ui.update { it.copy(enviando = true) }
         viewModelScope.launch {
+            repo.completarLeccion(materiaActual, leccion.numero)
             val pokemon = medallas.otorgar(idUser, materiaActual.name, leccion.numero)
             _ui.update { it.copy(enviando = false, medalla = pokemon) }
         }

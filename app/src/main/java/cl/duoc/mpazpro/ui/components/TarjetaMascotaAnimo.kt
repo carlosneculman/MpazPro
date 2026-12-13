@@ -19,7 +19,7 @@ import cl.duoc.mpazpro.nativo.LocalTocaYEscucha
 import cl.duoc.mpazpro.nativo.LocalVozLoquendo
 import cl.duoc.mpazpro.ui.ajustes.AjustesEstado
 import cl.duoc.mpazpro.ui.ajustes.MascotaChibiCuerpoCompleto
-import cl.duoc.mpazpro.ui.ajustes.leerEstadoAjustesSnapshot
+import cl.duoc.mpazpro.MpazApplication
 
 @Composable
 fun TarjetaMascotaAnimo(
@@ -27,7 +27,8 @@ fun TarjetaMascotaAnimo(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val estadoActual = ajustesEstado ?: remember { leerEstadoAjustesSnapshot(context) }
+    val estadoActual = ajustesEstado
+        ?: (context.applicationContext as MpazApplication).ajustesRepositorio.estado.collectAsState().value
 
     val lector = LocalLectorAccesible.current
     val tocaYEscucha = LocalTocaYEscucha.current

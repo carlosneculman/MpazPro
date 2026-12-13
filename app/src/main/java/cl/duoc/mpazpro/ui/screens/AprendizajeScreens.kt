@@ -45,7 +45,7 @@ import cl.duoc.mpazpro.ui.ajustes.MascotaChibiAvatar
 import cl.duoc.mpazpro.ui.ajustes.MascotaChibiCuerpoCompleto
 import cl.duoc.mpazpro.ui.ajustes.MascotaTipo
 import cl.duoc.mpazpro.ui.ajustes.capitalizarNombre
-import cl.duoc.mpazpro.ui.ajustes.leerEstadoAjustesSnapshot
+import cl.duoc.mpazpro.MpazApplication
 import cl.duoc.mpazpro.ui.components.*
 import cl.duoc.mpazpro.ui.theme.*
 import coil.compose.AsyncImage
@@ -62,9 +62,8 @@ fun InicioScreen(
     vm: MateriaViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val context = LocalContext.current
-    val estadoActual = ajustesEstado ?: remember(mascotaEmoji, mascotaNombre) {
-        leerEstadoAjustesSnapshot(context)
-    }
+    val estadoActual = ajustesEstado
+        ?: (context.applicationContext as MpazApplication).ajustesRepositorio.estado.collectAsState().value
     val tipoMascota = MascotaTipo.porEmoji(mascotaEmoji) ?: estadoActual.mascota
     val nombreVisible = mascotaNombre.capitalizarNombre()
 
@@ -77,6 +76,7 @@ fun InicioScreen(
         listOf("¡Vamos!", "¡Tú puedes!", "¡A jugar!", "¡Genial!")
     }
     var indiceFrase by rememberSaveable { mutableIntStateOf(0) }
+    val porcentajes by vm.porcentajes.collectAsStateWithLifecycle()
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -229,7 +229,7 @@ fun InicioScreen(
                 items(Materia.entries) { m ->
                     val c = m.colores(estadoActual.colorPersonalizadoDe(m))
                     val colorContenido = if (c.principal.luminance() > 0.62f) Color(0xFF1B1E28) else Color.White
-                    val pct = vm.porcentaje(m)
+                    val pct = porcentajes[m] ?: 0
 
                     Box(
                         Modifier
