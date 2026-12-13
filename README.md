@@ -2,6 +2,8 @@
 
 Plataforma móvil de apoyo didáctico y seguimiento del aprendizaje para 3.º básico de la Escuela Escritora Marcela Paz (San Bernardo). Está desarrollada en Kotlin y Jetpack Compose.
 
+**Contenido:** [Contexto](#1-contexto) · [Solución](#2-solución) · [Perfiles](#3-perfiles) · [Arquitectura](#4-arquitectura) · [Persistencia](#5-persistencia) · [Backend y API externa](#6-backend-y-api-externa) · [Instalación](#7-instalación-y-ejecución) · [Pruebas](#8-pruebas) · [APK firmado](#9-apk-firmado) · [Permisos y seguridad](#10-permisos-y-seguridad) · [Limitaciones](#11-limitaciones-y-mejoras-futuras)
+
 ## 1. Contexto
 
 Las actividades de consolidación de contenidos se realizan principalmente en papel. La revisión manual dispersa los datos, lo que provoca:
@@ -21,6 +23,10 @@ La app reúne contenidos, actividades, recompensas coleccionables y avance del e
 - Escucha el audio de apoyo de la clase (pausar, adelantar, retroceder).
 - Gana medallas Pokémon y las revisa en la vitrina de su perfil.
 - Cambia su foto (cámara o galería), activa recordatorios y ajusta la app: mascota, colores, temas, tamaño de letra, lector de voz y *Toca y escucha*.
+
+**Todos los perfiles**
+- Cierran sesión desde el perfil.
+- Pueden **eliminar su cuenta** desde el perfil, con confirmación previa. Se borran el perfil, la foto, las medallas, los ajustes y el avance guardado en el dispositivo.
 
 **Docente**
 - Gestiona las lecciones de las cuatro asignaturas: OA, título, descripción e instrucciones.
@@ -80,6 +86,20 @@ El backend es una API REST en Node.js y Express con PostgreSQL, desplegada en AW
 | `GET` | `/api/user-img/{id_user}` | Obtener la foto de perfil |
 | `GET` | `/api/usuarios/{id_user}/ajustes` | Obtener ajustes |
 | `PUT` | `/api/usuarios/{id_user}/ajustes` | Guardar ajustes |
+| `DELETE` | `/api/usuarios/{id_user}` | Eliminar la cuenta (requiere token) |
+
+### Autenticación con token (JWT)
+
+1. Al iniciar sesión, el servidor devuelve un token JWT con vigencia de 2 horas.
+2. La app lo guarda en la sesión (`SharedPreferences`).
+3. Un interceptor de OkHttp (`RetrofitClient` en `data/remote/Api.kt`) agrega `Authorization: Bearer <token>` a cada petición. El encabezado se oculta en el log.
+4. Si el servidor responde `401` a una petición que llevaba token (sesión vencida), la app cierra la sesión y vuelve al inicio de sesión.
+
+Las cuentas de demostración usan un token local que **nunca se envía** al servidor.
+
+### Eliminar cuenta
+
+`DELETE /api/usuarios/{id_user}` solo la puede ejecutar el propio usuario o un administrador. El servidor borra el usuario y sus datos asociados en una sola transacción; si algo falla, no se borra nada. Responde `403` si el token es de otro usuario, `404` si la cuenta ya no existe y `409` si tiene pedidos en el historial.
 
 Las imágenes y datos de las recompensas vienen de [PokeAPI](https://pokeapi.co/). Si falla, la app entrega una recompensa de respaldo.
 
@@ -110,7 +130,7 @@ Funcionan sin registrarse, con la contraseña `123456`:
 | Docente | `docente@mpaz.cl` |
 | UTP | `utp@mpaz.cl` |
 
-Son cuentas locales: el guardado de medallas o fotos en el servidor puede fallar. Para probarlo, crear una cuenta nueva.
+Son cuentas locales: el guardado de medallas o fotos en el servidor puede fallar y **no se pueden eliminar**. Para probar el servidor, el token o la eliminación de cuenta, crear una cuenta nueva.
 
 ## 8. Pruebas
 
@@ -118,7 +138,7 @@ Son cuentas locales: el guardado de medallas o fotos en el servidor puede fallar
 ./gradlew testDebugUnitTest
 ```
 
-En Windows: `gradlew.bat testDebugUnitTest`. Las pruebas cubren validaciones, avance de lecciones y los ViewModel de inicio de sesión, registro, aprendizaje y lecciones.
+En Windows: `gradlew.bat testDebugUnitTest`. Las pruebas cubren validaciones, avance de lecciones y los ViewModel de inicio de sesión, registro, aprendizaje y lecciones. El repositorio se reemplaza con MockK, así que no necesitan red ni emulador. El reporte queda en `app/build/reports/tests/testDebugUnitTest/index.html`.
 
 ## 9. APK firmado
 
@@ -132,12 +152,18 @@ keyAlias=...
 keyPassword=...
 ```
 
-3. Ejecutar `./gradlew assembleRelease`. El APK queda en `app/build/outputs/apk/release/`.
+3. Para publicar una versión nueva, subir `versionCode` y `versionName` en `app/build.gradle.kts`. Si el número no aumenta, Android no lo instala como actualización.
+4. Ejecutar `./gradlew assembleRelease`. El APK queda en `app/build/outputs/apk/release/app-release.apk`.
+5. Verificar la firma con `apksigner verify --verbose app-release.apk` (viene en `build-tools` del Android SDK).
+
+Para actualizar una app ya instalada hay que firmar con el **mismo** `.jks`; guarda una copia segura, porque si se pierde no se pueden publicar actualizaciones.
 
 El `.jks` y `keystore.properties` están en `.gitignore` y no se deben subir.
 
-## 10. Permisos y privacidad
+## 10. Permisos y seguridad
 
 - `INTERNET`: comunicación con las APIs.
 - `POST_NOTIFICATIONS`: se solicita solo al activar los recordatorios (Android 13 o superior).
 - La cámara se usa a través de la app del sistema y la galería a través del selector de Android, sin permisos adicionales.
+- Las contraseñas no se guardan en el dispositivo: se envían al iniciar sesión y el servidor las almacena con `bcrypt`.
+- Solo se guarda el token de la sesión, y se borra al cerrar sesión o al eliminar la cuenta.
